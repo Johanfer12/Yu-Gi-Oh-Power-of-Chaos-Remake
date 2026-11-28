@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 from build_windows import GODOT_VERSION, install_engine
+from android.build_apk import ANDROID_ABIS, APK_ASSETS
 from prepare_android_public import prepare_android
 from prepare_public import ROOT
 
@@ -55,7 +56,9 @@ def portable_editor(engine: Path, cache: Path, work: Path, java: Path, sdk: Path
     return editor / engine.name
 
 
-def build(cache: Path, out: Path, keystore: Path | None) -> dict:
+def build(cache: Path, out: Path, keystore: Path | None, abi: str = "arm64",
+          check_keystore: Path | None = None) -> dict:
+    apk_name, metadata_name = APK_ASSETS[abi]
     out = out.resolve()
     if out.exists():
         raise ValueError("El destino debe ser nuevo")
@@ -65,7 +68,9 @@ def build(cache: Path, out: Path, keystore: Path | None) -> dict:
     java, sdk = java_home(), android_sdk()
     env = dict(os.environ, JAVA_HOME=str(java), PATH=str(java / "bin") + os.pathsep + os.environ["PATH"])
     release = keystore is not None
-    if not release:
+    if keystore is None and check_keystore is not None:
+        keystore = check_keystore
+    if keystore is None:
         keystore = work / "throwaway.keystore"
         subprocess.run([str(java / "bin/keytool.exe"), "-genkeypair", "-noprompt", "-keystore", str(keystore),
                         "-storepass", "android", "-keypass", "android", "-alias", "androiddebugkey",
@@ -75,13 +80,13 @@ def build(cache: Path, out: Path, keystore: Path | None) -> dict:
     godot = portable_editor(engine, cache, work, java, sdk, keystore.resolve())
     source = out / "source"
     prepare_android(ROOT, source)
-    apk = out / "PowerOfChaos-Android.apk"
+    apk = out / apk_name
     subprocess.run([sys.executable, str(source / "tools/android/build_apk.py"), "--engine-only",
-                    "--release" if release else "--first-build", "--godot", str(godot), "--sdk", str(sdk),
+                    "--release" if release else "--first-build", "--abi", abi, "--godot", str(godot), "--sdk", str(sdk),
                     "--debug-keystore", str(keystore.resolve()), "--work", str(work / "build"),
                     "--output", str(apk)], check=True, env=env)
-    shutil.copyfile(work / "build/ANDROID_RELEASE.json", out / "ANDROID_RELEASE.json")
-    info = json.loads((out / "ANDROID_RELEASE.json").read_text(encoding="utf-8"))
+    shutil.copyfile(work / "build" / metadata_name, out / metadata_name)
+    info = json.loads((out / metadata_name).read_text(encoding="utf-8"))
     info["release_signed"] = release
     print(json.dumps(info, indent=2), flush=True)
     return info
@@ -90,7 +95,10 @@ def build(cache: Path, out: Path, keystore: Path | None) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine-cache", type=Path, required=True)
-    parser.add_argument("--keystore", type=Path, help="clave de firma publicada (secreto del repositorio)")
+    signing = parser.add_mutually_exclusive_group()
+    signing.add_argument("--keystore", type=Path, help="clave de firma publicada (secreto del repositorio)")
+    signing.add_argument("--check-keystore", type=Path, help="clave de prueba compartida entre APK de CI")
     parser.add_argument("--out", type=Path, required=True, help="directorio nuevo fuera del repositorio")
+    parser.add_argument("--abi", choices=ANDROID_ABIS, default="arm64")
     args = parser.parse_args()
-    build(args.engine_cache, args.out, args.keystore)
+    build(args.engine_cache, args.out, args.keystore, args.abi, args.check_keystore)

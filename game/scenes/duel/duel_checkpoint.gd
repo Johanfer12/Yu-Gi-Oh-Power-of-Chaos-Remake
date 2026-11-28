@@ -55,9 +55,12 @@ static func restore_engine(duel: Duel, value: Dictionary, id: PackedByteArray) -
 	if not value.initial:
 		if not value.get("memory") is PackedByteArray or value.memory.size() != duel.m.bytes.size():
 			return false
-		if duel is JoeyPresentationAdapter and (not native.get("memory") is PackedByteArray \
-				or native.memory.size() != duel.engine.m.bytes.size()):
-			return false
+		if duel is JoeyPresentationAdapter:
+			var native_state: Dictionary = native.get("engine_state", {})
+			var slots: Variant = native_state.get("_visual_object_slots")
+			if not native.get("memory") is PackedByteArray or not slots is Dictionary \
+					or not duel.engine.accepts_checkpoint_memory(native.memory.size(), slots):
+				return false
 	var decks: Array[Dictionary] = []
 	decks.assign(value.decks)
 	duel.start_normal(decks, value.options, value.seed)

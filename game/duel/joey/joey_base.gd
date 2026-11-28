@@ -23,6 +23,7 @@ var visual_phase_hover_query: Callable
 const _VISUAL_ARENA := JoeyMem.STACK + JoeyMem.STACK_SIZE
 const _VISUAL_OBJECT_SIZE := 0x40
 const _VISUAL_OBJECT_MAX := 512
+const _VISUAL_MEMORY_SIZE := _VISUAL_ARENA - JoeyMem.BASE + _VISUAL_OBJECT_MAX * _VISUAL_OBJECT_SIZE
 var _visual_object_slots: Dictionary = {}
 
 
@@ -60,14 +61,20 @@ func _visual_object_from_renderer(kind: String, player: int, area: int, index: i
 			push_error("Demasiados objetos de presentacion proyectados")
 			return 0
 		_visual_object_slots[key] = _VISUAL_ARENA + _visual_object_slots.size() * _VISUAL_OBJECT_SIZE
-		var size := _VISUAL_ARENA - JoeyMem.BASE + _VISUAL_OBJECT_MAX * _VISUAL_OBJECT_SIZE
-		if m.bytes.size() < size:
-			m.bytes.resize(size)
+		if m.bytes.size() < _VISUAL_MEMORY_SIZE:
+			m.bytes.resize(_VISUAL_MEMORY_SIZE)
 	var pointer := int(_visual_object_slots[key])
 	m.clear(pointer, _VISUAL_OBJECT_SIZE)
 	m.set_u32(pointer + 0x10, int(value.get("index", 0)))
 	m.set_u16(pointer + 0x24, int(value.get("ref", 0)))
 	return pointer
+
+
+## Un guardado puede incluir la arena que se reserva al consultar la mesa por primera vez.
+func accepts_checkpoint_memory(size: int, slots: Dictionary) -> bool:
+	if slots.is_empty():
+		return size == _VISUAL_ARENA - JoeyMem.BASE
+	return slots.size() <= _VISUAL_OBJECT_MAX and size == _VISUAL_MEMORY_SIZE
 
 
 ## Bufer pasado a una rutina diferida (5bd090): sus bytes, para el evento del oraculo.

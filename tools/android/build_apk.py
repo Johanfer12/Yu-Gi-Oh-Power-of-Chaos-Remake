@@ -18,6 +18,33 @@ ROOT = Path(__file__).resolve().parents[2]
 # Certificate of every public APK since the first release; installed apps only accept updates
 # signed with it. CI signs with this key (repository secret) and --release enforces it.
 PUBLIC_SIGNING_CERTIFICATE = "3ecec96acce26569c77445296b10dd182413957d794f9c84239748ff650015f6"
+ANDROID_ABIS = {"arm64": "arm64-v8a", "armv7": "armeabi-v7a"}
+APK_ASSETS = {
+    "arm64": ("PowerOfChaos-Android.apk", "ANDROID_RELEASE.json"),
+    "armv7": ("PowerOfChaos-Android-ARMv7.apk", "ANDROID_RELEASE-ARMv7.json"),
+}
+
+
+def preset_for_abi(source: bytes, abi: str) -> bytes:
+    if abi == "arm64":
+        return source
+    for architecture, previous, selected in (
+        (b"armeabi-v7a", b"false", b"true"),
+        (b"arm64-v8a", b"true", b"false"),
+    ):
+        setting = b"architectures/" + architecture + b"="
+        source, count = re.subn(rb"(?m)^" + setting + previous + rb"(?=\r?$)", setting + selected, source)
+        if count != 1:
+            raise ValueError(f"Expected exactly one ARMv7 preset setting: {setting.decode()}{previous.decode()}")
+    return source
+
+
+def verify_apk_abi(archive: zipfile.ZipFile, abi: str) -> None:
+    expected = ANDROID_ABIS[abi]
+    libraries = {name for name in archive.namelist() if name.startswith("lib/") and name.endswith(".so")}
+    if (f"lib/{expected}/libgodot_android.so" not in libraries
+            or {name.split("/")[1] for name in libraries} != {expected}):
+        raise ValueError(f"APK does not contain only the {expected} native libraries")
 
 
 def release_version(root=ROOT):
@@ -118,7 +145,8 @@ def main():
     parser.add_argument("--previous-apk", type=Path, default=OUT / f"PowerOfChaos-tablet-v{CODE - 1}.apk")
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--work", type=Path, help="directorio nuevo para proyecto y evidencias")
-    parser.add_argument("--output", type=Path, default=OUT / f"PowerOfChaos-tablet-v{CODE}.apk")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--abi", choices=ANDROID_ABIS, default="arm64", help="Android ARM architecture")
     parser.add_argument("--first-build", action="store_true", help="primera instalación con tu propia firma, sin APK previo")
     parser.add_argument("--release", action="store_true", help="APK público: exige el certificado publicado, sin APK previo")
     parser.add_argument("--engine-only", action="store_true", help="public APK without original game content")
@@ -129,7 +157,8 @@ def main():
     data = args.data.resolve()
     work = args.work.resolve() if args.work else OUT
     STAGE = work / "project" if args.work else STAGE
-    apk = args.output.resolve()
+    suffix = "-ARMv7" if args.abi == "armv7" else ""
+    apk = (args.output or OUT / f"PowerOfChaos-tablet-v{CODE}{suffix}.apk").resolve()
     apk.parent.mkdir(parents=True, exist_ok=True)
     if args.work:
         if work.exists():
@@ -175,6 +204,10 @@ def main():
                                verify_signing_key(tools, args.previous_apk, args.debug_keystore))
     shutil.copytree(ROOT / "game", STAGE, ignore=shutil.ignore_patterns(
         ".godot", "tests", "temp", "artifacts", "unused", "*.uid", "share_smoke.gd"))
+    staged_preset = STAGE / "export_presets.cfg"
+    expected_preset = preset_for_abi((ROOT / "game/export_presets.cfg").read_bytes(), args.abi)
+    if args.abi == "armv7":
+        staged_preset.write_bytes(expected_preset)
     validation = OUT / f"v{CODE}-validation"
     validation.mkdir(exist_ok=True)
     # El empaquetado solo necesita Paths, sin arrancar los autoloads del juego.
@@ -184,7 +217,10 @@ def main():
     original_project = project.read_bytes()
     if not args.engine_only:
         project.write_text('config_version=5\n[autoload]\nPaths="*res://autoload/paths.gd"\n', encoding='utf8')
-    (STAGE / "build_info.json").write_text(json.dumps({"version": TAG, "android_version_code": CODE, "android_signing_sha256": signing_certificate}), encoding="utf8")
+    (STAGE / "build_info.json").write_text(json.dumps({
+        "version": TAG, "android_version_code": CODE, "android_signing_sha256": signing_certificate,
+        "android_abi": args.abi,
+    }), encoding="utf8")
     if not args.engine_only:
         try:
             run([args.godot, "--headless", "--path", str(STAGE), "--script",
@@ -220,6 +256,7 @@ def main():
             raise RuntimeError(f"APK should report versionName {TAG[1:]} and versionCode {CODE}: {identity}")
     with zipfile.ZipFile(apk) as archive:
         assert archive.testzip() is None
+        verify_apk_abi(archive, args.abi)
         if args.engine_only:
             assert not any("bundled_data.pck" in n or n.startswith("assets/data/") for n in archive.namelist())
         else:
@@ -231,12 +268,14 @@ def main():
             source = ROOT / 'game' / path.relative_to(STAGE)
             if source.name == "project.godot" and source.parent == ROOT / "game":
                 expected = hashlib.sha256(android_project(source.read_text(encoding="utf8")).encode("utf8")).hexdigest()
+            elif path == staged_preset:
+                expected = hashlib.sha256(expected_preset).hexdigest()
             else:
                 expected = digest(source)
             assert digest(path) == expected, f"Stale source: {path}"
             source_hashes[source.relative_to(ROOT).as_posix()] = digest(path)
     data_files = [] if args.engine_only else [p for p in data.rglob('*') if p.is_file()]
-    report = dict(version=CODE, engine_only=args.engine_only, original_game_data_included=not args.engine_only, apk=apk.as_posix(), bytes=apk.stat().st_size,
+    report = dict(version=CODE, abi=args.abi, engine_only=args.engine_only, original_game_data_included=not args.engine_only, apk=apk.as_posix(), bytes=apk.stat().st_size,
                   sha256=digest(apk), optimized_data_files=len(data_files),
                   optimized_data_bytes=sum(p.stat().st_size for p in data_files),
                   data_format='Selected local games; lossless WebP, OGG and short WAV',
@@ -245,8 +284,8 @@ def main():
     (OUT / f'v{CODE}-build-manifest.json').write_text(json.dumps(report, indent=2), encoding='utf8')
     apk.with_suffix('.apk.sha256').write_text(digest(apk)+"  "+apk.name+"\n", encoding='ascii')
     if args.engine_only:
-        metadata = dict(package='org.porttesting.powerofchaos', apk='PowerOfChaos-Android.apk', version=TAG, version_code=CODE, sha256=digest(apk), signing_certificate_sha256=signing_certificate, original_game_data_included=False, content_format=1)
-        (OUT / 'ANDROID_RELEASE.json').write_text(json.dumps(metadata, indent=2), encoding='utf8')
+        metadata = dict(package='org.porttesting.powerofchaos', apk=apk.name, abi=args.abi, version=TAG, version_code=CODE, sha256=digest(apk), signing_certificate_sha256=signing_certificate, original_game_data_included=False, content_format=1)
+        (OUT / APK_ASSETS[args.abi][1]).write_text(json.dumps(metadata, indent=2), encoding='utf8')
     for temporary in [validation / 'pack-save', validation / 'bundle-save']:
         assert temporary.resolve().parent == validation.resolve()
         if temporary.exists():

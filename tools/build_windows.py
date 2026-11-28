@@ -104,7 +104,10 @@ def bundle_archiver(work: Path, bundled: Path, logs: Path) -> None:
         "Matching source is included as 7ZIP_SOURCE_26.04.7z.\n", encoding="utf-8")
 
 
-def build(godot: Path, output: Path, with_android: bool = False, android: Path | None = None) -> Path:
+def build(godot: Path, output: Path, with_android: bool = False, android: Path | None = None,
+          android_armv7: Path | None = None) -> Path:
+    if android_armv7 and not android:
+        raise ValueError("El APK ARMv7 requiere el APK ARM64 de la misma versión")
     output = output.resolve()
     if output.exists():
         raise ValueError("El destino debe ser nuevo")
@@ -125,7 +128,9 @@ def build(godot: Path, output: Path, with_android: bool = False, android: Path |
         import re
         configured = re.search(r'config/version="([^"]+)"', (project/"project.godot").read_text(encoding="utf-8"))
         release_version = ref if re.fullmatch(r"v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?", ref) else "v" + configured.group(1)
-        (project/"build_info.json").write_text(json.dumps({"version": release_version}), encoding="utf-8")
+        (project/"build_info.json").write_text(json.dumps({
+            "version": release_version, "android_armv7_available": android_armv7 is not None,
+        }), encoding="utf-8")
         receipt["version"] = release_version
         bundled = project/"bundled"
         bundled.mkdir()
@@ -148,6 +153,21 @@ def build(godot: Path, output: Path, with_android: bool = False, android: Path |
                 android_data += ["--add-data", str(path) + os.pathsep + "pocx"]
             receipt["android_source_manifest_sha256"] = android_release["source_manifest_sha256"]
             receipt["android_apk_sha256"] = android_release["sha256"]
+            if android_armv7:
+                from android.build_apk import APK_ASSETS
+                apk_name, info_name = APK_ASSETS["armv7"]
+                armv7_release = json.loads((android_armv7 / info_name).read_text(encoding="utf-8"))
+                matching = ("package", "version", "version_code", "signing_certificate_sha256",
+                            "original_game_data_included", "content_format")
+                if (any(armv7_release.get(key) != android_release.get(key) for key in matching)
+                        or armv7_release.get("abi") != "armv7" or armv7_release.get("apk") != apk_name
+                        or digest(android_armv7 / "source/PUBLICATION_MANIFEST.json")
+                        != digest(android / "source/PUBLICATION_MANIFEST.json")
+                        or digest(android_armv7 / apk_name) != armv7_release.get("sha256")):
+                    raise ValueError("El APK ARMv7 no corresponde al APK ARM64 de esta versión")
+                for name in (apk_name, apk_name + ".sha256", info_name):
+                    shutil.copyfile(android_armv7 / name, output / name)
+                receipt["android_armv7_apk_sha256"] = armv7_release["sha256"]
         # Bundle the Android source snapshot and the small color-key configuration.
         command([sys.executable, "-m", "PyInstaller", "--onefile", "--noupx", "--name", "pocx-import",
                  "--distpath", str(bundled), "--workpath", str(work/"pyinstaller"), "--specpath", str(work),
@@ -247,6 +267,7 @@ if __name__ == "__main__":
     parser.add_argument("--godot", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--android", type=Path, help="salida de build_android.py de este mismo commit")
+    parser.add_argument("--android-armv7", type=Path, help="salida ARMv7 de build_android.py de este mismo commit")
     args = parser.parse_args()
     if args.audit:
         audit()
@@ -254,4 +275,4 @@ if __name__ == "__main__":
         engine = install_engine(args.engine_cache) if args.engine_cache else args.godot
         if not engine:
             parser.error("Usa --godot o --engine-cache")
-        build(engine.resolve(), args.out, args.with_android, args.android.resolve() if args.android else None)
+        build(engine.resolve(), args.out, args.with_android, args.android, args.android_armv7)

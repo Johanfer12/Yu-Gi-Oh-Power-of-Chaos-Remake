@@ -495,6 +495,44 @@ func f56f6f0(p: int, z: int, skip: int) -> int:
 	return result
 
 
+## Consultas de solo lectura del dibujante de vínculos de Joey (40e260).
+func f56f430(p: int, z: int) -> int:
+	var monster := JoeyMem.zone(p & 1, z)
+	var flags := m.u8(monster + JoeyMem.Z_FLAGS)
+	if z >= 5 or (m.u16(monster) & 0xfff) == 0 or (flags & 2) == 0 or f56c460(p, z) != 0:
+		return -1
+	var race := f56f6d0(p, z) & 0xffff
+	var attribute := f56f9e0(p, z) & 0xffff
+	for owner in 2:
+		var field := JoeyMem.zone(owner, 10)
+		if (m.u16(field) & 0xfff) == 0 or (m.u8(field + JoeyMem.Z_STATUS) & 0x20) != 0 \
+				or (m.u8(field + JoeyMem.Z_FLAGS) & 2) == 0:
+			continue
+		var card := f4022e0(m.u16(field) & 0xfff) & 0xffff
+		if card == 0x42d and (flags & 1) != 0:
+			return owner
+		if card >= 0x149 and card <= 0x14e and race > 0 and race < 0x15:
+			if m.s16(_JE_FIELD_TYPE_TABLE + (race + (card - 0x149) * 0x18) * 2) != 0:
+				return owner
+		if card >= 0x465 and card <= 0x46a and attribute > 0 and attribute < 7:
+			if m.s16(_JE_FIELD_ATTR_TABLE + (attribute + card * 8 - 9000) * 2) != 0:
+				return owner
+	return -1
+
+
+func f56f5c0(p: int, z: int, target_p: int, target_z: int) -> int:
+	var attribute := f56f9e0(p, z) & 0xffff
+	if attribute == 0 or attribute >= 7 or z >= 5 or target_z >= 5:
+		return 0
+	if (m.u8(JoeyMem.zone(p & 1, z) + JoeyMem.Z_FLAGS) & 2) == 0 \
+			or (m.u8(JoeyMem.zone(target_p & 1, target_z) + JoeyMem.Z_FLAGS) & 2) == 0:
+		return 0
+	for row in range(0x5dcf98, 0x5dcff8, 16):
+		if f569790(target_p, target_z, m.s16(row)) != 0 and m.s16(row + attribute * 2) != 0:
+			return 1
+	return 0
+
+
 ## Joey FUN_0056f9e0: atributo efectivo de (p, z): el de la tabla, o el contador de un 0x5a8
 ## vinculado (tipo 1). Devuelve un ushort (la mitad alta de EAX es basura).
 func f56f9e0(p: int, z: int) -> int:

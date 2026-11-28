@@ -1,13 +1,42 @@
 """Contratos del puente Android: aislado, publicacion tras validar y fallos seguros."""
 import json
 import hashlib
+import io
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
+from android.build_apk import preset_for_abi, verify_apk_abi
 from pocx.android_builder import configuration, create_apk, preflight
+
+
+class AndroidArchitectureTests(unittest.TestCase):
+    def test_armv7_changes_only_the_staged_architecture_settings(self):
+        preset = (Path(__file__).resolve().parents[2] / "game/export_presets.cfg").read_bytes()
+        self.assertEqual(preset_for_abi(preset, "arm64"), preset)
+        staged = preset_for_abi(preset, "armv7")
+        differences = [(before, after) for before, after in zip(preset.splitlines(), staged.splitlines(), strict=True)
+                       if before != after]
+        self.assertCountEqual(differences, [
+            (b"architectures/armeabi-v7a=false", b"architectures/armeabi-v7a=true"),
+            (b"architectures/arm64-v8a=true", b"architectures/arm64-v8a=false"),
+        ])
+
+    def test_refuses_an_unexpected_preset(self):
+        with self.assertRaisesRegex(ValueError, "ARMv7"):
+            preset_for_abi(b"architectures/armeabi-v7a=false", "armv7")
+
+    def test_apk_must_contain_only_its_expected_native_libraries(self):
+        for abi, directory in [("arm64", "arm64-v8a"), ("armv7", "armeabi-v7a")]:
+            with self.subTest(abi=abi), ZipFile(io.BytesIO(), "w") as archive:
+                archive.writestr(f"lib/{directory}/libgodot_android.so", b"fixture")
+                verify_apk_abi(archive, abi)
+                archive.writestr("lib/x86/libunexpected.so", b"fixture")
+                with self.assertRaisesRegex(ValueError, directory):
+                    verify_apk_abi(archive, abi)
 
 
 class AndroidBuilderTests(unittest.TestCase):

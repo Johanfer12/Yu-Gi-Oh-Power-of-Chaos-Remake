@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Manejo exclusivo de movil: menu de clics o toque corto/pulsacion larga.
-var _menu := Panel.new()
+var _menu: Panel = preload("res://core/mobile_duel_menu_frame.gd").new()
+var _menu_committing := false
 var _left := Button.new()
 var _right := Button.new()
 var _target := Vector2.ZERO
@@ -36,7 +37,14 @@ const HOLD_SECONDS := 0.5
 const ATTACK_ACTION_MASK := 1 << 2
 const JOEY_VIEW_PILE_ACTION := 1 << 12
 const JOEY_PILE_TIMEOUT_MS := 2500
-const ACTION_NAMES := {1: "Invocar", 2: "Voltear", 3: "Atacar", 4: "Activar", 5: "Colocar", 6: "Posición de defensa", 7: "Posición de ataque", 8: "Robar", 9: "Rendirse", 10: "Fusión", 11: "Invocación especial en ataque", 12: "Invocación especial en defensa"}
+const MENU_TEXT := {
+	"s": ["Acciones", "Invocar", "Voltear", "Atacar", "Activar", "Colocar", "Poner en defensa", "Poner en ataque", "Robar", "Rendirse", "Fusión", "Especial en ataque", "Especial en defensa"],
+	"e": ["Actions", "Summon", "Flip", "Attack", "Activate", "Set", "Switch to Defense", "Switch to Attack", "Draw", "Surrender", "Fusion", "Special in Attack", "Special in Defense"],
+	"f": ["Actions", "Invoquer", "Retourner", "Attaquer", "Activer", "Poser", "Passer en Défense", "Passer en Attaque", "Piocher", "Abandonner", "Fusion", "Spéciale en Attaque", "Spéciale en Défense"],
+	"g": ["Aktionen", "Beschwören", "Aufdecken", "Angreifen", "Aktivieren", "Setzen", "In Verteidigung", "In Angriff", "Ziehen", "Aufgeben", "Fusion", "Spezial in Angriff", "Spezial in Verteidigung"],
+	"i": ["Azioni", "Evoca", "Scopri", "Attacca", "Attiva", "Posiziona", "Passa in Difesa", "Passa in Attacco", "Pesca", "Arrenditi", "Fusione", "Speciale in Attacco", "Speciale in Difesa"],
+	"j": ["アクション", "召喚", "反転", "攻撃", "発動", "セット", "守備表示に変更", "攻撃表示に変更", "ドロー", "降参", "融合", "攻撃表示で特殊召喚", "守備表示で特殊召喚"],
+}
 
 func _scene_point(point: Vector2) -> Vector2:
 	return Game._screen.get_viewport().get_screen_transform().affine_inverse() * _physical(point)
@@ -112,6 +120,7 @@ func _exit_tree() -> void:
 	_release()
 
 func cancel() -> void:
+	_menu_committing = false
 	_menu.hide()
 	_tribute_hint.hide()
 	_tribute_sprite.hide()
@@ -210,7 +219,7 @@ func _prepare_card(point: Vector2) -> void:
 	_preparing = false
 	var mask: int = Game._screen._duel.m.u16(0xa1340a)
 	var can_act := _has_right_action(point)
-	_right_available = can_act and mask != 0 and (mask & (mask - 1)) != 0
+	_right_available = can_act and mask != 0 and (_mode() == "menu" or (mask & (mask - 1)) != 0)
 	_actions.clear()
 	var scene: Node = Game._screen
 	# Con un único atacante legal, el primer toque ya elige Atacar.
@@ -218,6 +227,7 @@ func _prepare_card(point: Vector2) -> void:
 			and scene._visual._battle.state == 1 and scene._attackers_available() == 1:
 		_touch_card = ""
 		_selected_card = ""
+		_right_available = false
 	if _right_available:
 		var d = Game._screen._duel
 		var ordered: Array[int] = []
@@ -267,29 +277,69 @@ func _begin_drag(start: Vector2) -> void:
 
 func _show_at(point: Vector2) -> void:
 	_target = point
-	var count := maxi(2, _actions.size())
+	var count := 2 if _actions.is_empty() else _actions.size()
+	var duel := not _actions.is_empty()
+	var columns := mini(count, 2)
+	var width := (180 if columns == 1 else 276) if duel else 360
+	var top := 49 if duel else 28
+	var pad := 17 if duel and Game.current_game == "yugi" else (14 if duel else 4)
+	var gap := 6 if duel else 4
+	var button_width := (width - 2 * pad - gap * (columns - 1)) / columns
+	var labels: Array = MENU_TEXT.get(Assets.lang, MENU_TEXT["e"])
+	_menu.configure(Game.current_game if duel else "")
+	_action_label.text = labels[0] if duel else "Acciones"
+	_action_label.position = Vector2(4, 21 if duel else 2)
+	_action_label.add_theme_color_override("font_color", _menu.ink())
+	_action_label.add_theme_font_size_override("font_size", 16)
+	_action_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_action_label.add_theme_constant_override("shadow_offset_y", 1)
+	var blank := StyleBoxEmpty.new()
 	while _choices.size() < count:
 		var extra := Button.new()
 		extra.focus_mode = Control.FOCUS_NONE
 		extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_menu.add_child(extra)
 		_choices.append(extra)
-	_menu.size = Vector2(360, 30 + 56 * int(ceil(count / 2.0)))
-	_action_label.size.x = 352
+	_menu.size = Vector2(width, top + 56 * int(ceil(count / 2.0)) + (21 if duel else 2))
+	_action_label.size.x = width - 8
 	for i in _choices.size():
 		var button := _choices[i]
 		button.visible = i < count
-		button.position = Vector2(4 + 178 * (i % 2), 28 + 56 * int(i / 2))
-		button.size = Vector2(174, 52)
+		button.position = Vector2(pad + (button_width + gap) * (i % columns), top + 56 * int(i / columns))
+		var full_row := duel and columns == 2 and count % 2 == 1 and i == count - 1
+		button.size = Vector2(width - 2 * pad if full_row else button_width, 50 if duel else 52)
 		button.add_theme_font_size_override("font_size", 14)
-		button.text = ACTION_NAMES.get(_actions[i], "Elegir") if i < _actions.size() else ("Clic" if i == 0 else "Clic derecho")
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if duel else TextServer.AUTOWRAP_OFF
+		if duel:
+			button.add_theme_stylebox_override("normal", blank)
+			button.add_theme_color_override("font_color", Color.WHITE)
+			button.add_theme_color_override("font_outline_color", Color("#141213"))
+			button.add_theme_constant_override("outline_size", 4)
+		else:
+			button.remove_theme_stylebox_override("normal")
+			button.remove_theme_color_override("font_color")
+			button.remove_theme_color_override("font_outline_color")
+			button.remove_theme_constant_override("outline_size")
+		button.text = labels[_actions[i]] if i < _actions.size() else ("Clic" if i == 0 else "Clic derecho")
 		if _actions.is_empty() and Game._screen.get_script().resource_path.ends_with("deck_editor.gd"):
 			button.text = "Seleccionar" if i == 0 else "Soltar selección" if Game._screen._held != 0 else "Ordenar"
 			if Game._screen._button_at(_scene_point(point)) == "filter_label": button.text = "Siguiente filtro" if i == 0 else "Filtro anterior"
 	var bounds := get_viewport().get_visible_rect()
 	var x := clampf(point.x - _menu.size.x * 0.5, bounds.position.x + 4, bounds.end.x - _menu.size.x - 4)
-	var y := point.y - _menu.size.y - 16
-	if y < bounds.position.y + 4: y = point.y + 16
+	var above := point.y
+	var below := point.y
+	if duel:
+		var scene: Node = Game._screen
+		var hit: Dictionary = scene._hit_card(_scene_point(point))
+		if not hit.is_empty():
+			var camera: Transform2D = get_tree().root.get_final_transform().affine_inverse() * scene.get_viewport().get_screen_transform()
+			var card: Rect2 = hit["rect"]
+			above = (camera * card.position).y
+			below = (camera * card.end).y
+			# Las cartas de la mano se elevan al señalarlas.
+			if hit.get("loc", -1) == DuelMem.LOC_HAND: above -= 18
+	var y := above - _menu.size.y - 12
+	if y < bounds.position.y + 4: y = below + 12
 	y = clampf(y, bounds.position.y + 4, bounds.end.y - _menu.size.y - 4)
 	_menu.position = Vector2(x, y)
 	_menu.show()
@@ -297,11 +347,22 @@ func _show_at(point: Vector2) -> void:
 	_move_mouse(point)
 
 func _choose(point: Vector2) -> void:
+	if _menu_committing: return
 	var chosen := -1
 	for i in _choices.size():
 		if _choices[i].visible and _choices[i].get_global_rect().has_point(point): chosen = i
+	if chosen < 0:
+		_menu.hide()
+		return
+	if chosen < _actions.size():
+		var generation := _generation
+		_menu_committing = true
+		_menu.highlight(_choices[chosen])
+		await get_tree().create_timer(0.075, true, false, true).timeout
+		if generation != _generation: return
+		_menu_committing = false
+		_menu.highlight(null)
 	_menu.hide()
-	if chosen < 0: return
 	if chosen < _actions.size(): _execute_action.call_deferred(_actions[chosen], _target)
 	else: _dispatch_click.call_deferred(MOUSE_BUTTON_LEFT if chosen == 0 else MOUSE_BUTTON_RIGHT, _target)
 
@@ -515,6 +576,10 @@ func _card_identity(point: Vector2) -> String:
 	return ""
 
 func _finish_card_tap(point: Vector2) -> void:
+	if _touch_card.begins_with("duel:") and _right_available and not _actions.is_empty() and _mode() == "menu":
+		_selected_card = ""
+		_show_at(point)
+		return
 	if _selected_card != _touch_card:
 		_selected_card = _touch_card
 		var scene: Node = Game._screen

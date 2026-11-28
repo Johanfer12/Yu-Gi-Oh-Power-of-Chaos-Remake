@@ -4,6 +4,13 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.50
+
+- **Android downloads for ARM64 and ARMv7 (32-bit).** Both APKs use the same private resource pack and official signature. In the Windows launcher, open **Android** to choose a download. Android updates select the APK for the installed architecture.
+- **Android touch menu.** In Menu mode, tapping your own card opens its available actions, even if it has just one. The compact panel is styled for Yugi, Kaiba, or Joey. Hold mode remains available for direct touch gestures.
+- **Joey duels.** Saved duels can be resumed after a summon. Card highlighting and linked field markers more closely match the original game.
+- Thanks to [masxrenpy](https://github.com/masxrenpy) for contributing the touch-menu and ARMv7 changes that this release builds on. [PR #33](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/pull/33)
+
 ## v0.1.0-alpha.49
 
 ### Changes since alpha.47

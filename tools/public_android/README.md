@@ -6,6 +6,7 @@
 
 - [Why use it?](#why-use-it)
 - [Play options](#play-options)
+- [Android touch controls](#android-touch-controls)
 - [First installation](#first-installation)
 - [Updates and existing installations](#updates-and-existing-installations)
 - [Build from source](#build-from-source)
@@ -37,6 +38,19 @@ Open the launcher's gear to adjust:
 
 Preferences are saved. Quick play and improved translations start disabled; translations affect card text, not menus or game rules.
 
+## Android touch controls
+
+In the Android launcher, open the gear menu and look for **Touch controls**. The app saves your choice.
+
+- **Hold (direct touch).** Tap your card once to see it. Tap it again to use its main available action, such as summoning a monster. To set a card face-down, press and hold it when **Set** is available.
+- **Menu.** Tap your own card to open its list of available actions, even when it has only one. For example, tap a monster in your hand, then choose **Summon** or **Set**. Tap outside the panel to dismiss it. If you have just one legal attacker in the Battle Phase, tap that monster to select it directly.
+
+In both modes, tap a phase button to choose a phase. Once the game asks for a target or a Tribute, tap the card you want to select. The card list and deck editor support scrolling, and you can drag cards in the deck editor.
+
+The first-tap action panel is part of the updated controls. In [alpha.49](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/tag/v0.1.0-alpha.49), a tap in Menu mode can still behave like Hold in duels.
+
+**Feedback on Menu mode is welcome.** We’re still refining the panel’s position and size and how it feels to choose an action. If a gesture feels awkward or an action is hard to reach, tell us which game, device and app version you used, what you tapped, and what you expected to happen. [Share a suggestion on GitHub](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/issues)
+
 ## First installation
 
 1. Download the Windows EXE from [Releases](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases). Select your ISO images or installed game folders, or reuse your prepared PC library.
@@ -45,6 +59,8 @@ Preferences are saved. Quick play and improved translations start disabled; tran
 4. Install and open the APK. On **Add your games**, tap **Select .pck resource pack**, open **Downloads** in the Android file picker and select your PCK. The app checks and copies it into its own storage. Copying the file to Downloads alone does not import it.
 
 Import the pack once. You do not need to select it again after reopening the app or installing compatible updates. The PC launcher retains tools, validation receipts and logs under **PoC Data/android/**. Back up that folder with the EXE.
+
+**Choose an APK in the Windows launcher.** In **Android**, use **Download APK · ARM64 (64-bit)** for 64-bit ARM devices or **Download APK · ARMv7 (32-bit)** for devices that run 32-bit ARM Android. Both APKs use the same private `.pck`. The second option appears in Windows builds whose release includes both APKs.
 
 ## Updates and existing installations
 

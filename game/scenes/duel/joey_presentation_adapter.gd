@@ -960,6 +960,20 @@ func _queries() -> JoeyEngine:
 	return _query_engine
 
 
+## El dibujante común recibe lados de vista; las tablas de Joey usan lados absolutos.
+func f545a70(p: int, z: int) -> int:
+	var owner := engine.f56f430(_native_player(p), z)
+	return _view_player(owner) if owner >= 0 else -1
+
+
+func f547ba0(p: int, z: int, target_p: int, target_z: int) -> int:
+	return engine.f56f5c0(_native_player(p), z, _native_player(target_p), target_z)
+
+
+func f545c40(p: int, z: int) -> int:
+	return engine.f56f6d0(_native_player(p), z)
+
+
 func f546470(p: int, z: int, out: int) -> int:
 	var key := p * 16 + z
 	if not _stats.has(key):

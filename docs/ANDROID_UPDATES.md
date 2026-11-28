@@ -1,9 +1,9 @@
 # Android release and update contract
 
-The public APK is identical for every user. Its package is
-`org.porttesting.powerofchaos`; updates retain the established signing certificate.
-Original game resources are never uploaded. GitHub Actions builds and signs the APK;
-the Windows launcher downloads it from the release (**Download APK**) and prepares the
+Releases built with both architectures include an ARM64 APK and an ARMv7 APK for 32-bit ARM devices. Both use
+`org.porttesting.powerofchaos` and the established signing certificate.
+Original game resources are never uploaded. GitHub Actions builds and signs both APKs.
+The Windows launcher offers the APKs for its release and prepares the
 separate private PCK locally (**Create .pck**). Android imports
 the PCK once into app storage and retains it, saves and preferences across APK updates.
 Repacking an APK would invalidate its signature.
@@ -14,7 +14,10 @@ Close and reopen the Android launcher to check for an update. Select **Update** 
 confirm the installation in Android. Update over your installed copy to keep the
 imported resource pack, saves and preferences.
 
-The Android launcher downloads `PowerOfChaos-Android.apk` into app storage
+The Android launcher selects the asset for the architecture recorded in its installed build.
+ARM64 uses `PowerOfChaos-Android.apk` and `ANDROID_RELEASE.json`. ARMv7 uses
+`PowerOfChaos-Android-ARMv7.apk` and `ANDROID_RELEASE-ARMv7.json`.
+The launcher downloads that APK into app storage
 (`user://updates`, exposed by Godot's FileProvider) with progress, verifies its SHA-256
 against the validated `ANDROID_RELEASE.json` (package, version code, signing certificate)
 and opens the system installer with `OS.shell_open`. Android always asks the user to
@@ -36,18 +39,18 @@ installer launch falls back to the browser download. Old downloads are removed a
 3. Push to `main` and tag `vX.Y.Z[-alpha.N]`. GitHub Actions builds everything from that
    commit; nothing is built or uploaded by hand:
    - `tools/build_android.py` exports the allowlisted Android source snapshot
-     (`tools/prepare_android_public.py`) and builds its engine-only APK with
-     `tools/android/build_apk.py --engine-only --release`. The APK is signed with the
+     (`tools/prepare_android_public.py`) and builds both engine-only APKs with
+     `tools/android/build_apk.py --engine-only --release` and the selected `--abi`. Both are signed with the
      repository secret `ANDROID_SIGNING_KEYSTORE` and `--release` refuses any key whose
      certificate differs from `PUBLIC_SIGNING_CERTIFICATE` (`3ecec96a…`), so installed
-     apps can always update. It also verifies 16 KB alignment, ZIP integrity, absence of
+     apps can always update. It also verifies the native libraries, 16 KB alignment, ZIP integrity, absence of
      original resources and that a fresh profile boots to the importer.
-   - `tools/build_windows.py --android` checks that APK and embeds in the EXE the exact
-     source snapshot it came from, so the launcher packs PCKs in the format that APK
-     reads; end users neither modify nor sign the APK.
+   - `tools/build_windows.py --android … --android-armv7 …` checks both APKs and embeds in
+     the EXE the shared source snapshot, so the launcher packs PCKs in the format both
+     APKs read and offers each architecture as a separate download.
    - Write the release notes in English and describe the tagged version's changes.
      This guide contains the standard Android update instructions.
-   - A tag publishes the EXE, the APK and `ANDROID_RELEASE.json` together. A tag build
+   - A tag publishes the EXE, both APKs and their respective hashes and metadata together. A tag build
      without the signing secret fails; other builds without it (forks) use a throwaway
      key as a build check only.
 

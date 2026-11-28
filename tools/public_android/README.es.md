@@ -6,6 +6,7 @@
 
 - [Ventajas](#ventajas)
 - [Opciones de juego](#opciones-de-juego)
+- [Controles táctiles en Android](#controles-táctiles-en-android)
 - [Primera instalación](#primera-instalación)
 - [Actualizaciones e instalaciones anteriores](#actualizaciones-e-instalaciones-anteriores)
 - [Compilar desde el código](#compilar-desde-el-código)
@@ -37,6 +38,19 @@ Abre el engranaje del launcher para elegir:
 
 Las preferencias se guardan. Juego rápido y traducciones mejoradas vienen desactivados; las traducciones afectan las cartas, no los menús ni las reglas.
 
+## Controles táctiles en Android
+
+Abre el engranaje del launcher de Android y busca **Control táctil**. La aplicación guarda el modo que elijas.
+
+- **Mantener (gestos directos).** Toca tu carta una vez para verla. Tócala de nuevo para ejecutar su acción principal disponible, como invocar un monstruo. Para colocar una carta boca abajo, mantenla pulsada cuando esté disponible la acción **Colocar**.
+- **Menú.** Toca una carta propia para abrir sus acciones disponibles, aunque solo tenga una. Por ejemplo, toca un monstruo en tu mano y elige **Invocar** o **Colocar**. Toca fuera para cerrar el panel. Si solo tienes un atacante legal en la fase de batalla, toca ese monstruo para seleccionarlo directamente.
+
+En ambos modos, toca las fichas para elegir fase. Cuando el juego pida un objetivo o un sacrificio, toca la carta que quieras elegir. Puedes desplazarte por la colección y el editor de mazos, y arrastrar cartas en el editor.
+
+El panel al primer toque forma parte de los controles actualizados. En [alpha.49](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/tag/v0.1.0-alpha.49), un toque en modo Menú todavía puede comportarse igual que en Mantener durante el duelo.
+
+**Nos gustaría leer tus sugerencias sobre el modo Menú.** Todavía estamos puliendo el tamaño y la posición del panel y la forma de elegir las acciones. Si algún gesto te resulta incómodo o cuesta llegar a una acción, cuéntanos en qué juego, dispositivo y versión te pasó, qué tocaste y qué esperabas que ocurriera. [Comparte tu sugerencia en GitHub](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/issues)
+
 ## Primera instalación
 
 1. Descarga el EXE Windows de [Releases](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases). Selecciona tus ISO o carpetas instaladas, o reutiliza la biblioteca preparada para PC.
@@ -45,6 +59,8 @@ Las preferencias se guardan. Juego rápido y traducciones mejoradas vienen desac
 4. Instala y abre el APK. En **Añade tus juegos**, pulsa **Seleccionar paquete .pck**, abre **Descargas** en el selector de Android y elige tu PCK. La aplicación lo comprueba y copia a su almacenamiento. Dejar el archivo en Descargas no lo importa automáticamente.
 
 Basta con importar ese paquete una vez. No necesitas volver a seleccionarlo al abrir la aplicación o instalar actualizaciones compatibles. El launcher PC conserva herramientas, informes y registros dentro de **PoC Data/android/**. Respalda esa carpeta junto con el EXE.
+
+**Elige el APK en el launcher de Windows.** En **Android**, usa **Descargar APK · ARM64 (64-bit)** para dispositivos ARM de 64 bits o **Descargar APK · ARMv7 (32-bit)** para dispositivos con Android ARM de 32 bits. Ambos APK usan el mismo `.pck` privado. La segunda opción aparece en las compilaciones de Windows cuya release incluye los dos APK.
 
 ## Actualizaciones e instalaciones anteriores
 

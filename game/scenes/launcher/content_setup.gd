@@ -16,6 +16,8 @@ var _python := LineEdit.new()
 var _convert := Button.new()
 var _apk := Button.new() # Crea el paquete privado de recursos (.pck) para Android.
 var _download_apk := Button.new() # El APK público lo compila GitHub Actions.
+var _download_apk_armv7 := Button.new()
+var _android_armv7_available := false
 var _building_apk := false
 var _apk_directory := ""
 var _back := Button.new()
@@ -155,10 +157,15 @@ func _ready() -> void:
 	_android_menu.add_child(android_actions)
 	android_actions.add_child(_apk)
 	android_actions.add_child(_download_apk)
+	android_actions.add_child(_download_apk_armv7)
+	if FileAccess.file_exists("res://build_info.json"):
+		var info: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://build_info.json"))
+		_android_armv7_available = info is Dictionary and info.get("android_armv7_available", false) == true
 	_apk.pressed.connect(func() -> void:
 		_android_menu.hide()
 		_start(false, true))
 	_download_apk.pressed.connect(_open_apk_download)
+	_download_apk_armv7.pressed.connect(_open_apk_download.bind(true))
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_color_override("font_color", GOLD_LIGHT.darkened(0.2))
@@ -238,11 +245,15 @@ func _language_updated() -> void:
 	_convert.tooltip_text = Tips.text("extract", Assets.lang)
 	_apk.tooltip_text = _text("apk_tooltip")
 	_download_apk.tooltip_text = _text("download_tooltip")
+	_download_apk_armv7.tooltip_text = _download_apk.tooltip_text
 	_python.tooltip_text = Tips.text("python", Assets.lang)
 	_back.tooltip_text = Tips.text("back", Assets.lang)
 	_refresh_actions()
 	_apk.text = {"s": "Crear .pck", "e": "Create .pck", "g": ".pck erstellen", "f": "Créer le .pck", "i": "Crea .pck", "j": ".pckを作成"}.get(Assets.lang, "Create .pck")
 	_download_apk.text = {"s": "Descargar APK", "e": "Download APK", "g": "APK herunterladen", "f": "Télécharger l'APK", "i": "Scarica APK", "j": "APKをダウンロード"}.get(Assets.lang, "Download APK")
+	_download_apk_armv7.text = _download_apk.text + " · ARMv7 (32-bit)"
+	if _android_armv7_available:
+		_download_apk.text += " · ARM64 (64-bit)"
 	_resources.text = _copy(3)
 	_resources.tooltip_text = _text("resources_tooltip")
 	_android.tooltip_text = _text("android_tooltip")
@@ -405,11 +416,13 @@ func _refresh_actions() -> void:
 	_android.disabled = _busy
 	_apk.disabled = _busy or _tools_failed or Paths.storage_error or (not _has_pending() and not Paths.has_data())
 	_download_apk.disabled = _busy
+	_download_apk_armv7.disabled = _busy
+	_download_apk_armv7.visible = _android_armv7_available
 
 
 func _open_android() -> void:
 	_refresh_actions()
-	_android_menu.popup_centered_clamped(Vector2i(375, 180), 0.85)
+	_android_menu.popup_centered_clamped(Vector2i(375, 222 if _android_armv7_available else 180), 0.85)
 
 
 func _open_resources() -> void:
@@ -651,9 +664,14 @@ func _close() -> void:
 			_status.text = _copy(8)
 
 
-func _open_apk_download() -> void:
+func _apk_download_url(armv7: bool) -> String:
 	# Release de esta misma versión: su APK acepta el formato del .pck que crea este launcher.
-	OS.shell_open(Updates.REPOSITORY + "/releases/download/%s/PowerOfChaos-Android.apk" % Updates.current)
+	var asset := "PowerOfChaos-Android-ARMv7.apk" if armv7 else "PowerOfChaos-Android.apk"
+	return Updates.REPOSITORY + "/releases/download/%s/%s" % [Updates.current, asset]
+
+
+func _open_apk_download(armv7 := false) -> void:
+	OS.shell_open(_apk_download_url(armv7))
 
 
 func _open_licenses() -> void:
