@@ -1,9 +1,8 @@
 extends Node
 ## Sincroniza saves/system.json entre PC y Android a traves de Google Drive.
-## Vinculacion por navegador (cliente "App de escritorio": pagina normal de Google, PKCE y
-## respuesta a un puerto local 127.0.0.1, sin codigo ni canal de YouTube). Si la version no
-## trae ese cliente, flujo OAuth para dispositivos (codigo en google.com/device) como el
-## GDriveBackupManager de SmartTube. Permiso drive.file (solo ve lo que crea el juego) y la
+## Vinculacion por navegador en escritorio (PKCE y respuesta a un puerto local 127.0.0.1).
+## Android y las versiones sin cliente de escritorio usan un codigo en google.com/device.
+## Permiso drive.file (solo ve lo que crea el juego) y la
 ## API REST v3 sin SDK. A diferencia de SmartTube no sobrescribe a ciegas: compara los MD5
 ## local y remoto con los del ultimo acuerdo y, si cambiaron ambos, pregunta al jugador.
 
@@ -97,11 +96,16 @@ func reload() -> void:
 ## Los secretos no estan en las fuentes publicas: GitHub Actions los anade al compilar
 ## (GOOGLE_OAUTH_CLIENT_SECRET y GOOGLE_OAUTH_DESKTOP_CLIENT_SECRET). En local, PoC Data/cloud.cfg.
 func available() -> bool:
-	return (_desktop_available() or (_client_id != "" and _client_secret != "")) and not Paths.storage_error
+	if Paths.storage_error:
+		return false
+	if linked():
+		var credentials := _token_credentials()
+		return credentials[0] != "" and credentials[1] != ""
+	return _use_browser_link() or (_client_id != "" and _client_secret != "")
 
 
-func _desktop_available() -> bool:
-	return _desktop_id != "" and _desktop_secret != ""
+func _use_browser_link() -> bool:
+	return not Paths.android_platform() and _desktop_id != "" and _desktop_secret != ""
 
 
 ## [id, secreto] del cliente que emitio el token guardado.
@@ -132,13 +136,13 @@ func _on_saved() -> void:
 # --- vinculacion ---------------------------------------------------------------------------
 
 func link() -> void:
-	if not available() or state == "linking":
+	if linked() or not available() or state == "linking":
 		return
 	_link_serial += 1
 	var serial := _link_serial
 	user_code = ""
 	verification_url = ""
-	browser_mode = _desktop_available()
+	browser_mode = _use_browser_link()
 	_set_state("linking")
 	if browser_mode:
 		await _link_browser(serial)
@@ -178,6 +182,7 @@ func link() -> void:
 						return
 					_sync = {}
 					user_code = ""
+					verification_url = ""
 					_set_state("idle")
 					sync_now(true)
 					return
@@ -188,7 +193,6 @@ func link() -> void:
 
 
 ## Navegador del sistema con la pagina de Google; la respuesta llega a 127.0.0.1:<puerto>.
-## En Android la app queda en segundo plano: la conexion espera en el puerto hasta volver.
 func _link_browser(serial: int) -> void:
 	var server := TCPServer.new()
 	if server.listen(0, "127.0.0.1") != OK:
