@@ -1,5 +1,7 @@
 extends Button
 
+signal sync_required
+
 const Store := preload("res://core/duel_checkpoint_store.gd")
 const DialogTheme := preload("res://scenes/launcher/dialog_theme.gd")
 const RIVALS := {"yugi": "Yugi", "kaiba": "Kaiba", "joey": "Joey"}
@@ -14,13 +16,32 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(264, 58)
 	_saved = Store.read(Paths.save_dir)
 	refresh()
-	pressed.connect(func() -> void:
-		disabled = true
-		Game.resume_duel(_saved))
+	pressed.connect(_resume)
 	DialogTheme.apply(_discard, true)
 	_discard.unresizable = true
 	_discard.confirmed.connect(_confirm_discard)
 	add_child(_discard)
+	if Paths.has_data():
+		CloudSync.sync_now(true)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready() \
+			and Paths.android_platform() and not disabled and Paths.has_data():
+		CloudSync.sync_now(true)
+
+
+func _resume() -> void:
+	if not disabled and not _saved.is_empty() and can_enter_game():
+		disabled = true
+		Game.resume_duel(_saved)
+
+
+func can_enter_game() -> bool:
+	if not CloudSync.blocks_game_entry():
+		return true
+	sync_required.emit()
+	return false
 
 
 func refresh() -> void:
@@ -34,6 +55,8 @@ func refresh() -> void:
 
 
 func choose_game(open_game: Callable) -> void:
+	if not can_enter_game():
+		return
 	refresh()
 	if _saved.is_empty():
 		open_game.call()
@@ -52,6 +75,8 @@ func choose_game(open_game: Callable) -> void:
 
 
 func _confirm_discard() -> void:
+	if not can_enter_game():
+		return
 	if Store.clear(Paths.save_dir) != OK:
 		var dialog := AcceptDialog.new()
 		dialog.title = _discard.title

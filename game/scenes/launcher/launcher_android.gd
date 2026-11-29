@@ -107,6 +107,7 @@ func _ready() -> void:
 	_language.tooltip_text = Tips.text("language", Assets.lang)
 	_language.add_theme_font_size_override("font_size", 16)
 	add_child(_language)
+	_continue_duel.sync_required.connect(_controls.open_cloud_dialog)
 	add_child(_continue_duel)
 	_layout()
 
@@ -192,6 +193,7 @@ func _choose(index: int) -> void:
 func _open_game(index: int) -> void:
 	_leaving = true
 	_continue_duel.disabled = true
+	_controls.set_process_input(false)
 	var cover := CanvasLayer.new()
 	cover.layer = 100
 	var black := ColorRect.new()

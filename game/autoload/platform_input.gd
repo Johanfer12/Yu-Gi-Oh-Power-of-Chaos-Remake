@@ -26,6 +26,7 @@ var _layer := CanvasLayer.new()
 var _controller := -1
 var _keys := {}
 var _dispatching_touch := false
+var _android_back_queued := false
 
 
 func mouse_pressed(button: MouseButton) -> bool:
@@ -37,6 +38,8 @@ func key_pressed(code: Key) -> bool:
 
 
 func _ready() -> void:
+	if Paths.android_platform():
+		get_tree().quit_on_go_back = false
 	_layer.layer = 100
 	add_child(_layer)
 	_layer.add_child(_pointer)
@@ -61,10 +64,19 @@ func _joy_connection_changed(device: int, connected: bool) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_inside_tree():
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and Paths.android_platform() and not _android_back_queued:
+		_android_back_queued = true
+		_android_back.call_deferred()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_inside_tree():
 		_primary_touch = -1
 		_secondary_touch = -1
 		_joy_connection_changed(_controller, false)
+
+
+func _android_back() -> void:
+	_key(KEY_ESCAPE, true, true)
+	_key(KEY_ESCAPE, false, true)
+	_android_back_queued = false
 
 
 func _input(event: InputEvent) -> void:
@@ -189,7 +201,7 @@ func _normal_duel_active() -> bool:
 	return false
 
 
-func _key(code: Key, pressed: bool) -> void:
+func _key(code: Key, pressed: bool, android_back := false) -> void:
 	# Respeta reasignaciones del duelo; el resto de menus conserva sus ui_*.
 	if _normal_duel_active():
 		var slot: int = {KEY_UP: 1, KEY_DOWN: 2, KEY_LEFT: 3, KEY_RIGHT: 4, KEY_ENTER: 6,
@@ -201,6 +213,7 @@ func _key(code: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
 	event.pressed = pressed
+	if android_back: event.set_meta("android_back", true)
 	if pressed: _keys[code] = true
 	else: _keys.erase(code)
 	_dispatch(event)

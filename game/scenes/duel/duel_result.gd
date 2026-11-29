@@ -38,6 +38,7 @@ var _owns_banner := true
 var _board: Node2D = null
 var _replay_question: PocDialog
 static var _mask_shaders := {}
+var _kaiba_reward_wait := 0
 var _joey_reward_ready := false
 var _joey_retry := false
 var _joey_wait := 0
@@ -66,7 +67,7 @@ func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := fal
 	_owns_banner = winner == 1 or _match
 	_outcome = Game.match_outcome if Game.duel_mode in [0, 1, 3] else winner
 	if _offers_cards():
-		if game != "joey":
+		if game == "yugi":
 			_cards = _choose_cards(3 if _match else 1)   # 0x434ba0 en match
 	else:
 		_save_progress()
@@ -77,12 +78,20 @@ func setup(game_id: String, winner: int, duel_flags: int = 0, surrendered := fal
 
 ## 0x433e50: estadisticas comunes y racha (DAT_00a11218, DAT_00a11215/16).
 func _record(duel_flags := 0) -> void:
+	# Joey 446df0 sale en LAN (44b980): solo la CPU afecta la racha y el nivel.
+	if game == "joey" and Game.duel_mode == 3:
+		return
 	# 446df0 con a54e5c & 0x40 (Joey) y 433e50 con DAT_a114b4 bit8 (Yugi/Kaiba, comando0x40):
 	# la rendicion no suma victorias/derrotas, racha ni nivel; una victoria previa deja la racha a 0.
 	if (_surrendered and game == "joey") or (game != "joey" and (duel_flags & 0x100) != 0):
 		SaveData.ensure_game(game)
 		var surrendered_stats: Dictionary = SaveData.data["stats"][game]
-		if int(surrendered_stats.get("streak_last", 0)) == 1: surrendered_stats["streak"] = 0
+		if int(surrendered_stats.get("streak_last", 0)) == 1:
+			surrendered_stats["streak"] = 0
+			if game in ["yugi", "kaiba"]:
+				var other := "kaiba" if game == "yugi" else "yugi"
+				SaveData.data["stats"][other]["streak"] = 0
+				SaveData.data["stats"][other]["streak_last"] = 1
 		return
 	var stats: Dictionary = SaveData.record_result(game, result)
 	var last_win := int(stats.get("streak_last", 0)) == 1
@@ -332,11 +341,16 @@ func _step() -> void:
 			if _banner < 0x100:
 				# 0x463210: +0x10 por paso; el cartel se dibuja a escala 0x100 - contador.
 				_banner += 0x10
+			elif game == "kaiba" and _kaiba_reward_wait < 2:
+				# 4359d0: termina el subestado 0 antes de seleccionar en el 1.
+				_kaiba_reward_wait += 1
 			else:
 				if game == "joey":
 					_joey_reward_step()
 					return
 				if _t == 0:
+					if game == "kaiba":
+						_cards = _choose_cards(3 if _match else 1) # 435280
 					_build_names()
 				_t += 8
 				if game == "joey":

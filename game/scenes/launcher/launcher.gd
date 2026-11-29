@@ -95,8 +95,6 @@ func _ready() -> void:
 	add_child(_release_footer)
 	Updates.changed.connect(_update_badge)
 	_update_badge()
-	# En el selector ninguna escena usa la partida: momento seguro para traer cambios de Drive.
-	CloudSync.sync_now(true)
 	Audio.stop_music()
 	_music.stream = MUSIC
 	_music.bus = Audio.LAUNCHER_MUSIC_BUS
@@ -115,6 +113,7 @@ func _ready() -> void:
 	_language.item_selected.connect(_select_language)
 	_style_control(_language)
 	add_child(_language)
+	_continue_duel.sync_required.connect(_controls.open_cloud_dialog)
 	add_child(_continue_duel)
 	_controls.changed.connect(_language_updated)
 	_language_updated()
@@ -250,6 +249,7 @@ func _choose(index: int) -> void:
 func _open_game(index: int) -> void:
 	_leaving = true
 	_continue_duel.disabled = true
+	_controls.set_process_input(false)
 	var cover := CanvasLayer.new()
 	cover.layer = 100
 	var black := ColorRect.new()

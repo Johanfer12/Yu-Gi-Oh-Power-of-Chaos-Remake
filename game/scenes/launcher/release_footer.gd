@@ -12,6 +12,9 @@ var _notes := RichTextLabel.new()
 var _update_message := Label.new()
 var _change_history := LinkButton.new()
 var _reviewed_release := ""
+var _notes_finger := -1
+var _notes_drag_start := 0.0
+var _notes_scroll_start := 0
 const RELEASES_URL := Updates.REPOSITORY + "/releases"
 const HISTORY_LABELS := {
 	"s": "Historial de cambios", "e": "Changelog", "g": "Änderungsverlauf",
@@ -114,6 +117,7 @@ func _setup_review() -> void:
 	_review.add_child(_scroll)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.gui_input.connect(_drag_notes)
 	_scroll.add_child(_notes)
 	_notes.fit_content = true
 	_notes.scroll_active = false
@@ -148,7 +152,23 @@ func _show_release() -> void:
 	_fill_notes("\n\n".join(sections) if not sections.is_empty() else empty_notes)
 	_review.show()
 	_dialog.popup_centered_clamped(Vector2i(680, 460), 0.80)
+	_notes_finger = -1
 	_scroll.scroll_vertical = 0
+
+
+func _drag_notes(event: InputEvent) -> void:
+	# Este modal recibe el toque directamente, sin eventos de ratón emulados.
+	if event is InputEventScreenTouch:
+		if not event.pressed or event.canceled:
+			if event.index == _notes_finger:
+				_notes_finger = -1
+		elif _notes_finger == -1:
+			_notes_finger = event.index
+			_notes_drag_start = event.position.y
+			_notes_scroll_start = _scroll.scroll_vertical
+	elif event is InputEventScreenDrag and event.index == _notes_finger:
+		_scroll.scroll_vertical = _notes_scroll_start + roundi(_notes_drag_start - event.position.y)
+		_scroll.accept_event()
 
 
 ## Las notas son Markdown. Dibujamos títulos, listas y negrita como texto local.

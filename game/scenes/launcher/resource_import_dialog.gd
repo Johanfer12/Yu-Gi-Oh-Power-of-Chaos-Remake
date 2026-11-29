@@ -332,10 +332,14 @@ func _destination_label(plan: Dictionary) -> String:
 func _document_name(path: String) -> String:
 	if path.begins_with("content://") and Engine.has_singleton("AndroidRuntime"):
 		var runtime := Engine.get_singleton("AndroidRuntime")
-		var uri_class: Object = Engine.get_singleton("JavaClassWrapper").wrap("android.net.Uri")
+		var java := Engine.get_singleton("JavaClassWrapper")
+		var uri_class: Object = java.wrap("android.net.Uri")
 		var uri: Object = uri_class.parse(path)
 		var resolver: Object = runtime.getApplicationContext().getContentResolver()
-		var cursor: Object = resolver.query(uri, PackedStringArray(["_display_name"]), null, null, null)
+		var signal_class: Object = java.wrap("android.os.CancellationSignal")
+		# The Java bridge requires typed filters, even when the query has none.
+		var cursor: Object = resolver.query(uri, PackedStringArray(["_display_name"]),
+			"", PackedStringArray(), "", signal_class.CancellationSignal())
 		if cursor != null:
 			var name: String = str(cursor.getString(0)) if cursor.moveToFirst() and not cursor.isNull(0) else ""
 			cursor.close()

@@ -11,6 +11,7 @@ var _pressed_button := MOUSE_BUTTON_NONE
 var _dispatching := false
 var _hold_time := 0.0
 var _holding := false
+var _attack_cancel_touch := false
 var _start := Vector2.ZERO
 var _generation := 0
 var _pile_request := 0
@@ -35,6 +36,7 @@ var _scroll_last := Vector2.ZERO
 var _scroll_amount := 0.0
 const HOLD_SECONDS := 0.5
 const ATTACK_ACTION_MASK := 1 << 2
+const CANCEL_ATTACK_ACTION := 13
 const JOEY_VIEW_PILE_ACTION := 1 << 12
 const JOEY_PILE_TIMEOUT_MS := 2500
 const MENU_TEXT := {
@@ -44,6 +46,10 @@ const MENU_TEXT := {
 	"g": ["Aktionen", "Beschwören", "Aufdecken", "Angreifen", "Aktivieren", "Setzen", "In Verteidigung", "In Angriff", "Ziehen", "Aufgeben", "Fusion", "Spezial in Angriff", "Spezial in Verteidigung"],
 	"i": ["Azioni", "Evoca", "Scopri", "Attacca", "Attiva", "Posiziona", "Passa in Difesa", "Passa in Attacco", "Pesca", "Arrenditi", "Fusione", "Speciale in Attacco", "Speciale in Difesa"],
 	"j": ["アクション", "召喚", "反転", "攻撃", "発動", "セット", "守備表示に変更", "攻撃表示に変更", "ドロー", "降参", "融合", "攻撃表示で特殊召喚", "守備表示で特殊召喚"],
+}
+const CANCEL_ATTACK_TEXT := {
+	"s": "Cancelar ataque", "e": "Cancel Attack", "f": "Annuler l’attaque",
+	"g": "Angriff abbrechen", "i": "Annulla attacco", "j": "攻撃をキャンセル",
 }
 
 func _scene_point(point: Vector2) -> Vector2:
@@ -76,7 +82,10 @@ func _process(delta: float) -> void:
 	_hold_time += delta / maxf(Engine.time_scale, 0.001)
 	if _hold_time >= HOLD_SECONDS:
 		_holding = false
-		if _touch_card.begins_with("duel:") and _actions.has(5) and (_mode() == "hold" or _selected_card == _touch_card):
+		if _attack_cancel_touch:
+			if _can_cancel_attack_at(_target):
+				_dispatch_click.call_deferred(MOUSE_BUTTON_RIGHT, _target)
+		elif _touch_card.begins_with("duel:") and _actions.has(5) and (_mode() == "hold" or _selected_card == _touch_card):
 			_execute_action.call_deferred(5, _target)
 		elif _touch_card != "" and _selected_card != _touch_card:
 			_finish_card_tap(_target)
@@ -130,6 +139,7 @@ func cancel() -> void:
 	_scrolling = false
 	_finger = -1
 	_holding = false
+	_attack_cancel_touch = false
 	_preparing = false
 	_drag_starting = false
 	_generation += 1
@@ -144,7 +154,8 @@ func _input(event: InputEvent) -> void:
 			if _scroll_drag(_target): return
 			if _drag_starting: return
 			if _pressed_button == MOUSE_BUTTON_NONE and _target.distance_to(_start) > 12:
-				_begin_drag(_start)
+				if _attack_cancel_touch: _holding = false
+				else: _begin_drag(_start)
 				return
 			_move_mouse(_target)
 		return
@@ -172,7 +183,11 @@ func _input(event: InputEvent) -> void:
 				if _holding:
 					_holding = false
 					if _pressed_button == MOUSE_BUTTON_NONE:
-						if _touch_card == "pile": _dispatch_click.call_deferred(MOUSE_BUTTON_LEFT, _start, _pile_request)
+						if _attack_cancel_touch:
+							if _mode() == "menu" and _can_cancel_attack_at(_target):
+								_actions.assign([CANCEL_ATTACK_ACTION])
+								_show_at(_target)
+						elif _touch_card == "pile": _dispatch_click.call_deferred(MOUSE_BUTTON_LEFT, _start, _pile_request)
 						elif _touch_card != "": _finish_card_tap(_target)
 						elif _deck_touch and _mode() == "menu": _show_at(_target)
 						else: _dispatch_click.call_deferred(MOUSE_BUTTON_LEFT, _target)
@@ -185,10 +200,11 @@ func _input(event: InputEvent) -> void:
 			_choose(event.position)
 			return
 		_actions.clear()
-		_touch_card = _card_identity(event.position)
+		_attack_cancel_touch = _can_cancel_attack_at(event.position)
+		_touch_card = "" if _attack_cancel_touch else _card_identity(event.position)
 		if _touch_card in ["", "pile"]: _selected_card = ""
 		_deck_touch = Game._screen.get_script().resource_path.ends_with("deck_editor.gd") and Game._screen._modal == null and not Game._screen._hit_at(_scene_point(event.position)).is_empty()
-		_right_available = _has_right_action(event.position)
+		_right_available = not _attack_cancel_touch and _has_right_action(event.position)
 		_target = event.position
 		_start = _target
 		_hold_time = 0.0
@@ -239,7 +255,9 @@ func _prepare_card(point: Vector2) -> void:
 	_begin_touch(point)
 
 func _begin_touch(point: Vector2) -> void:
-	if _touch_card != "":
+	if _attack_cancel_touch:
+		_holding = true
+	elif _touch_card != "":
 		_holding = true
 		if _pending_release:
 			_holding = false
@@ -320,7 +338,11 @@ func _show_at(point: Vector2) -> void:
 			button.remove_theme_color_override("font_color")
 			button.remove_theme_color_override("font_outline_color")
 			button.remove_theme_constant_override("outline_size")
-		button.text = labels[_actions[i]] if i < _actions.size() else ("Clic" if i == 0 else "Clic derecho")
+		if i < _actions.size():
+			var action := _actions[i]
+			button.text = CANCEL_ATTACK_TEXT.get(Assets.lang, CANCEL_ATTACK_TEXT["e"]) if action == CANCEL_ATTACK_ACTION else labels[action]
+		else:
+			button.text = "Clic" if i == 0 else "Clic derecho"
 		if _actions.is_empty() and Game._screen.get_script().resource_path.ends_with("deck_editor.gd"):
 			button.text = "Seleccionar" if i == 0 else "Soltar selección" if Game._screen._held != 0 else "Ordenar"
 			if Game._screen._button_at(_scene_point(point)) == "filter_label": button.text = "Siguiente filtro" if i == 0 else "Filtro anterior"
@@ -368,6 +390,10 @@ func _choose(point: Vector2) -> void:
 
 func _execute_action(action: int, point: Vector2) -> void:
 	_selected_card = ""
+	if action == CANCEL_ATTACK_ACTION:
+		if _can_cancel_attack_at(point):
+			_dispatch_click(MOUSE_BUTTON_RIGHT, point)
+		return
 	var generation := _generation
 	_dispatching = true
 	_move_mouse(point)
@@ -496,9 +522,9 @@ func _scroll_candidate(point: Vector2) -> void:
 		elif scene._hit(Vector2i(local)) >= 0 and scene._hit(Vector2i(local)) < scene.PER_PAGE:
 			_scroll_kind = "pages"
 			_scroll_node = scene
-	elif PlatformInput._normal_duel_active():
+	elif PlatformInput._normal_duel_active() and is_instance_valid(scene._list_window):
 		var list: Node = scene._list_window
-		if is_instance_valid(list) and list.has_scroll and Rect2(Vector2(list.center) - Vector2(list.size) / 2, Vector2(list.size)).has_point(local):
+		if list.has_scroll and Rect2(Vector2(list.center) - Vector2(list.size) / 2, Vector2(list.size)).has_point(local):
 			_scroll_kind = "list"
 			_scroll_node = list
 	if _scroll_kind == "":
@@ -607,6 +633,16 @@ func _material_selection(scene: Node) -> bool:
 func _target_selection(scene: Node) -> bool:
 	if scene._duel == null: return false
 	return _material_selection(scene) or scene._duel.m.u8(0xa1340c) >= 2
+
+
+func _can_cancel_attack_at(point: Vector2) -> bool:
+	if not PlatformInput._normal_duel_active(): return false
+	var scene: Node = Game._screen
+	if scene._duel == null or not scene._duel.dialog_open.is_empty() or not scene._duel.list_open.is_empty(): return false
+	var battle: Dictionary = scene._visual._battle
+	if battle.state != 3 or battle.p != 0: return false
+	var hit: Dictionary = scene._hit_card(_scene_point(point))
+	return not hit.is_empty() and hit.p == 0 and hit.loc == 0 and hit.i == battle.zone
 
 func _update_tribute_hint() -> void:
 	_tribute_hint.hide()

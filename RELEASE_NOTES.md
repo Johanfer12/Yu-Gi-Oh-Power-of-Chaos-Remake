@@ -4,6 +4,17 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.51
+
+- **Android Back gesture.** Use the system gesture to leave game options, the duel-mode menu, and the deck editor.
+- **Android duel controls.** Cancel target selection by holding the attacking card or by tapping it again and choosing **Cancel Attack** in Menu mode. Duel lists and release notes also scroll by touch. Kaiba's touch menu uses the original window frame.
+- **Android import.** Import saves, decks, and replays from the system file picker. The launcher keeps the selected filename and backs up the current save when replacing it.
+- **Google Drive.** When Drive is linked, the launcher finishes checking and applying the remote save before opening a game or resuming a duel. It checks again when Android returns to the foreground.
+- **Joey.** The deck editor keeps the last eight moves for undo and redo. The shuffle follows the top of the deck and plays four sounds at the original times. LAN results leave the single-player streak and duelist level unchanged.
+- **Yugi and Kaiba.** Surrendering resets the shared win streak used by both games.
+- **Presentation.** Card flips in the Kaiba and Joey deck editors follow the original timing. Kaiba also restores the animated bands in the card-detail panel and aligns the opening title and rock-paper-scissors timing.
+- **Joey LAN.** The lobby keeps the selected session visible during connection and aligns the lobby text, animation, and cursor with the original.
+
 ## v0.1.0-alpha.50
 
 - **Android downloads for ARM64 and ARMv7 (32-bit).** Both APKs use the same private resource pack and official signature. In the Windows launcher, open **Android** to choose a download. Android updates select the APK for the installed architecture.

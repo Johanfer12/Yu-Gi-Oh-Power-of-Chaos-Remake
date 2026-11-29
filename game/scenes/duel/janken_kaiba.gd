@@ -6,11 +6,9 @@ var _rotation := 400
 func _init() -> void:
 	super("kaiba")
 
-## 4694b0 pone el reloj a cero y el bucle original lo incrementa al final de
-## ese mismo tick. Game lo incrementa antes de que el título lo reinicie.
-## Si hay varios pasos pendientes, 4443d0/445540 leen el reloj de este paso.
+## 4443d0/445540 leen el reloj de este paso si hay varios pendientes.
 func _draw_tick() -> int:
-	return (Game.native_tick + 1 - int(_clock)) & 0xffffffff
+	return (Game.native_tick - int(_clock)) & 0xffffffff
 
 
 func _middle_draw(v: int) -> void:

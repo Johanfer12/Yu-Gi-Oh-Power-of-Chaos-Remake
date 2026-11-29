@@ -429,14 +429,28 @@ static func _break_card(owner: Node2D, event: Dictionary, counter: int) -> void:
 static func _shuffle(owner: Node2D, event: Dictionary, counter: int) -> void:
 	var center := Vector2(525, 300)
 	if counter > 63 and counter < 257:
-		_asset(owner, "deck_shuf_waku_?", center)
-		_asset(owner, "deck_shuf%d" % (counter / 8 % 5 + 1), Vector2(525, 326))
+		var frame := _asset(owner, "deck_shuf_waku_?", center)
+		var cards := _asset(owner, "deck_shuf%d" % (counter / 8 % 5 + 1), center + Vector2(0, 26))
+		if owner.game == "joey" and frame:
+			# 453560 usa la altura del marco para anclar ambos dibujos.
+			var frame_half := frame.texture.get_size() / 2.0
+			frame.position += frame_half - frame_half.floor()
+			if cards:
+				cards.position.y += cards.texture.get_height() / 2.0 - floorf(frame_half.y)
 		return
 	var transition := 320 - counter if counter > 256 else counter
 	var weight := 256 - transition * 4
-	var deck: Vector2 = event.get("deck_pos", Geometry.DECK[int(event.get("p", 0)) & 1])
+	var p := int(event.get("p", 0)) & 1
+	var deck: Vector2 = event.get("deck_pos", Geometry.DECK[p])
+	if owner.game == "joey":
+		# 453560 consulta 45c140 con el índice cero, que incluye la profundidad visible.
+		deck = owner.pile_object_position(p, DuelMem.LOC_DECK, 0)
 	var pos := center + Vector2(Math.trunc_div(int(deck.x - center.x) * weight, 256), Math.trunc_div(int(deck.y - center.y) * weight, 256))
-	_asset(owner, "deck_shuf_waku_?", pos, (128 + transition * 2) * 256, transition * 4)
+	var frame := _asset(owner, "deck_shuf_waku_?", pos, (128 + transition * 2) * 256, transition * 4)
+	if owner.game == "joey" and frame:
+		var size := (frame.texture.get_size() * frame.scale).floor()
+		frame.scale = size / frame.texture.get_size()
+		frame.position += size / 2.0 - (size / 2.0).floor()
 
 static func _activation(owner: Node2D, event: Dictionary, counter: int) -> void:
 	var large: bool = event.get("large_activation", true)

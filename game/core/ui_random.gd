@@ -84,9 +84,11 @@ static func draw() -> int:
 		var stack := get_stack()
 		var caller := ""
 		for frame in stack.slice(1):
-			if not String(frame["source"]).ends_with("duel_portrait_effects.gd") or frame["function"] != "visual_rand":
-				caller = "%s:%s:%d" % [String(frame["source"]).get_file(), frame["function"], frame["line"]]
-				break
+			var source := String(frame["source"]).get_file()
+			if source == "ui_random.gd" or (source == "duel_portrait_effects.gd" and frame["function"] == "visual_rand"):
+				continue
+			caller = "%s:%s:%d" % [source, frame["function"], frame["line"]]
+			break
 		print("ui-rand: %d %d %s" % [shared_draws, value, caller])
 	return value
 

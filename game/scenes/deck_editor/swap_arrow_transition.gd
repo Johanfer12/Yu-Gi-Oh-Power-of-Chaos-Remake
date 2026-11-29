@@ -13,7 +13,7 @@ var generation := 0
 var blend := NativeBlend.new()
 var variant := "yugi"
 var surface_tick := 0
-var meter_state := 1 # 450330 incrementa el contador bajo antes de dibujar el primer tick.
+var meter_state := 0 # 458500 inicializa +0x444; 450330 lo avanza al dibujar.
 const METER_PATTERNS := [
 	[6,7,6,6,7,8,9,8,7,6,7,8,7,6,7,6],
 	[6,7,9,13,14,15,14,13,12,11,10,9,8,6,7,6],

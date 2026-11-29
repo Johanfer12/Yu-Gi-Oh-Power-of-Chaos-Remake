@@ -15,6 +15,11 @@ static func settle(from: Vector2, to: Vector2) -> Dictionary:
 	overshoot(out)
 	return out
 
+## 4484f0/46b090: voltear sin desplazar el objeto ni extraer MT.
+static func flip(center: Vector2, revealing: bool, waiting := false) -> Dictionary:
+	return {"mode": 3, "center": center, "to": center, "revealing": revealing,
+		"v": 0x80 if revealing else 0, "face": 0x80 if revealing else 0x100, "done": waiting}
+
 static func overshoot(a: Dictionary) -> void:
 	var p: Vector2 = a.center
 	var d: Vector2 = a.to - p
@@ -24,6 +29,11 @@ static func overshoot(a: Dictionary) -> void:
 
 static func tick(a: Dictionary) -> void:
 	if a.done:
+		return
+	if a.mode == 3:
+		a.v += 0x20
+		a.face = a.v if a.revealing else 0x100 - a.v
+		a.done = a.v == (0x100 if a.revealing else 0x80)
 		return
 	if a.mode == 1:
 		a.v += 32

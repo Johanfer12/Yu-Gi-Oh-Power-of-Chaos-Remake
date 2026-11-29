@@ -26,6 +26,8 @@ func _refresh() -> void:
 	if not CloudSync.available():
 		lines.append("La sincronización no está configurada en esta versión (falta el cliente OAuth)." if spanish
 				else "Sync is not configured in this build (missing OAuth client).")
+		if CloudSync.linked():
+			_add("Desconectar" if spanish else "Disconnect", "unlink")
 	else:
 		match CloudSync.state:
 			"off":
@@ -69,8 +71,9 @@ func _refresh() -> void:
 								% (_date(CloudSync.last_sync) if CloudSync.last_sync > 0 else ("nunca" if spanish else "never")))
 						if CloudSync.detail != "":
 							lines.append(CloudSync.detail)
-				_add("Sincronizar ahora" if spanish else "Sync now", "sync")
-				_add("Desconectar" if spanish else "Disconnect", "unlink")
+				if CloudSync.state != "syncing":
+					_add("Sincronizar ahora" if spanish else "Sync now", "sync")
+					_add("Desconectar" if spanish else "Disconnect", "unlink")
 		if CloudSync.state == "off" and CloudSync.detail != "":
 			lines.append(CloudSync.detail)
 	dialog_text = "\n".join(lines)

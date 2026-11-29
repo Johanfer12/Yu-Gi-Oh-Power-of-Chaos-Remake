@@ -23,6 +23,8 @@ const DIR := "joey/lan_duel/"
 const SWITCH_FRAMES := [0, 36, 64, 88, 108]
 ## 44e900: el nombre admite hasta 0x14 caracteres.
 const MAX_NAME := 20
+const NAME_COLOR := Color.RED
+const SESSION_FONT_SIZE := 15
 ## 5bdb40: pasos de la sincronia en los bits 0-2 de a58260.
 enum Sync { SEND_DECK, WAIT_DECK, SEED, DONE }
 
@@ -39,6 +41,7 @@ var _leaving := ""       # +0xd8: escena siguiente
 var _sync := Sync.SEND_DECK
 var _sync_flags := 0     # a58260: 8 mazo recibido, 0x10 semilla recibida
 var _sync_error := false # a577fa & 0x20
+var _joined_sessions: Array[Dictionary] = []
 var _local_deck := {}
 var _rival_deck := {}
 var _seed := -1
@@ -84,11 +87,14 @@ func _setup_name() -> void:
 	empty.set_content_margin_all(0)
 	for style in ["normal", "focus", "read_only"]:
 		_name.add_theme_stylebox_override(style, empty)
-	_name.add_theme_font_override("font", _font)
-	_name.add_theme_font_size_override("font_size", 16)
-	_name.add_theme_color_override("font_color", Color.BLACK)
-	_name.add_theme_color_override("caret_color", Color.BLACK)
-	_name.add_theme_color_override("font_uneditable_color", Color.BLACK)
+	var name_font := SystemFont.new()
+	# 44e420 usa Courier New en las ediciones occidentales.
+	name_font.font_names = PackedStringArray(["Courier New", "Liberation Mono", "monospace"])
+	_name.add_theme_font_override("font", name_font)
+	_name.add_theme_font_size_override("font_size", 12)
+	_name.add_theme_color_override("font_color", NAME_COLOR)
+	_name.add_theme_color_override("caret_color", NAME_COLOR)
+	_name.add_theme_color_override("font_uneditable_color", NAME_COLOR)
 	_name.max_length = MAX_NAME
 	_name.context_menu_enabled = false
 	_name.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
@@ -203,8 +209,6 @@ func _glide_step() -> void:
 
 func _step() -> void:
 	_glide_step()
-	var mx := int(_mouse.x)
-	var my := int(_mouse.y)
 	match _state:
 		0:
 			_state = 1
@@ -286,7 +290,7 @@ func _step() -> void:
 				push_warning("LAN: no se pudo %s (%s)" % ["buscar partidas" if _choice == 0 else "crear la partida", error_string(err)])
 				_reverse()
 		6:
-			_list_step(mx, my)
+			_list_step()
 		7:
 			_wait_step()
 		8:
@@ -296,12 +300,16 @@ func _step() -> void:
 
 ## 4207d0 estado 4 con +0xa0 = -1: la persiana vuelve a -320 (Anfitrion / Invitado).
 func _reverse() -> void:
+	_joined_sessions.clear()
 	_state = 4
 	_dir = -1
 	_t = 0
 
 
-func _list_step(_mx: int, _my: int) -> void:
+func _list_step() -> void:
+	if _t == 0:
+		_t = 1
+		_warp(4)
 	if _back():
 		Lan.close()
 		_reverse()
@@ -322,7 +330,10 @@ func _list_step(_mx: int, _my: int) -> void:
 		_sound("cursor")
 	if _row >= 0 and _decide():
 		var target: Dictionary = Lan.sessions[_row]
+		var advertised := Lan.sessions.duplicate()
 		if Lan.join(str(target["address"]), int(target["port"])) == OK:
+			# 421630 conserva la lista durante la espera del invitado.
+			_joined_sessions = advertised
 			_state = 7
 			_t = 0
 			_sound("decide")
@@ -518,15 +529,18 @@ func _draw() -> void:
 func _draw_sessions(shutter_x: int) -> void:
 	var at := Vector2(shutter_x + _pos(14).x, _pos(14).y + _shutter)
 	var row := _size(14)
-	if Lan.sessions.is_empty():
+	var sessions := _joined_sessions if _state == 7 else Lan.sessions
+	if sessions.is_empty():
 		_blit(13, Vector2(_pos(13)))
 		return
-	for i in Lan.sessions.size():
+	# 421630: selección fija al explorar, intermitente en espera.
+	var show_selection := _state == 6 or (Game.native_tick & 2) != 0
+	for i in sessions.size():
 		var y := at.y + row.y * i
-		if i == _row and _state == 6:
+		if i == _row and show_selection:
 			_blit(14, Vector2(at.x, y))
-		# 544b20(0x12)/544b70(700): 18 px en negrita, centrado en la fila.
-		var text := str(Lan.sessions[i]["name"])
-		var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		var base := y + row.y / 2.0 + _font.get_ascent(18) / 2.0 - 2.0
-		draw_string(_font, Vector2(at.x + (row.x - width) / 2.0, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		# 544b20(0x12)/544b70(700): altura de celda GDI 18, en rojo y centrado.
+		var text := str(sessions[i]["name"])
+		var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, SESSION_FONT_SIZE).x
+		var base := y + row.y / 2.0 + (_font.get_ascent(SESSION_FONT_SIZE) - _font.get_descent(SESSION_FONT_SIZE)) / 2.0
+		draw_string(_font, Vector2(at.x + (row.x - width) / 2.0, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, SESSION_FONT_SIZE, NAME_COLOR)

@@ -48,6 +48,7 @@ var _remote_body := PackedByteArray()
 var _busy := false
 var _queued := false
 var _queued_download := false
+var _entry_sync_complete := false
 var _notice := ""
 var _link_serial := 0
 var _upload_timer := Timer.new()
@@ -75,6 +76,7 @@ func _ready() -> void:
 ## Relee token y estado del ultimo acuerdo (tambien tras cambiar Paths en pruebas).
 func reload() -> void:
 	_sync = {}
+	_entry_sync_complete = false
 	var config := ConfigFile.new()
 	if config.load(_state_path()) == OK:
 		for key in ["folder_id", "file_id", "local_md5", "remote_md5"]:
@@ -109,6 +111,10 @@ func _token_credentials() -> Array:
 
 func linked() -> bool:
 	return _refresh_token != ""
+
+
+func blocks_game_entry() -> bool:
+	return _busy or state == "linking" or (linked() and (state != "idle" or not _entry_sync_complete))
 
 
 func _notification(what: int) -> void:
@@ -313,6 +319,7 @@ func _forget_session() -> void:
 	_refresh_token = ""
 	_access_token = ""
 	_sync = {}
+	_entry_sync_complete = false
 	conflict = {}
 	DirAccess.remove_absolute(_token_path())
 	DirAccess.remove_absolute(_state_path())
@@ -325,6 +332,8 @@ func _forget_session() -> void:
 func sync_now(allow_download := true) -> void:
 	if not linked() or not available() or state in ["linking", "conflict"]:
 		return
+	if allow_download:
+		_entry_sync_complete = false
 	if _busy:
 		_queued = true
 		_queued_download = _queued_download or allow_download
@@ -334,21 +343,31 @@ func sync_now(allow_download := true) -> void:
 	_notice = ""
 	_set_state("syncing")
 	var error := await _sync_once(allow_download)
+	_finish_sync(error, allow_download)
+
+
+func _finish_sync(error: String, entry_checked: bool) -> void:
 	_busy = false
+	var rerun := _queued
+	var download := _queued_download
+	_queued = false
+	_queued_download = false
 	if not linked():
 		return # la sesion se revoco durante la sincronizacion
-	if state == "syncing":
+	if state != "syncing":
+		return # el conflicto se resuelve en el selector
+	if entry_checked and error == "" and not download:
+		_entry_sync_complete = true
+	if rerun:
+		sync_now(download or (entry_checked and not _entry_sync_complete))
+	else:
 		_set_state("error" if error != "" else "idle", error if error != "" else _notice)
-	if _queued:
-		_queued = false
-		var download := _queued_download
-		_queued_download = false
-		sync_now(download)
 
 
 func _sync_once(allow_download: bool) -> String:
 	if SaveData.data.is_empty() or SaveData.persistence_error != "":
-		return "" # sin partida cargada no hay nada que comparar
+		return ("No se pudo cargar la partida local. / Could not load the local save."
+				if allow_download else "")
 	if not await _ensure_token():
 		return detail
 	var lookup := await _find_remote()
@@ -413,6 +432,7 @@ func resolve_conflict(keep: String) -> void:
 	if state != "conflict" or _busy:
 		return
 	_busy = true
+	_notice = ""
 	_set_state("syncing")
 	var error := ""
 	if not await _ensure_token():
@@ -423,9 +443,7 @@ func resolve_conflict(keep: String) -> void:
 		error = await _upload()
 	conflict = {}
 	_remote_body = PackedByteArray()
-	_busy = false
-	if linked():
-		_set_state("error" if error != "" else "idle", error)
+	_finish_sync(error, true)
 
 
 ## Nombre visible en el aviso de conflicto del otro dispositivo.

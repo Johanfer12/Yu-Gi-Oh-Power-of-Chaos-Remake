@@ -86,6 +86,8 @@ func _draw() -> void:
 	var bottom_height := 19.0 if variant == "yugi" else 25.0
 	var body := Rect2(2, top_height - 4, size.x - 4, size.y - top_height - bottom_height + 9)
 	var pillar := Rect2()
+	var body_region := Rect2()
+	var fill := body
 	if variant == "yugi" and _top != null and _side != null:
 		# El marco del diálogo deja 14 píxeles antes de cada pilar en yoko_u.
 		var scale_x := size.x / _top.get_width()
@@ -93,14 +95,25 @@ func _draw() -> void:
 			size.y - top_height - bottom_height + 2)
 		var inset := pillar.end.x - 1
 		body = Rect2(inset, pillar.position.y, size.x - 2 * inset, pillar.size.y)
-	if variant == "joey":
+		fill = body
+	elif variant == "kaiba" and _middle != null and _top != null and _bottom != null:
+		# Las filas 9 a 152 de win_mid enlazan los pilares de win_top y win_bot_non.
+		body = Rect2(0, top_height, size.x, size.y - top_height - bottom_height)
+		var inset := 15.0 * size.x / _middle.get_width()
+		fill = body.grow_individual(-inset, 1, -inset, 1)
+		body_region = Rect2(0, 9, _middle.get_width(), 144)
+	elif variant == "joey":
 		body = Rect2(0, 0, size.x, size.y - bottom_height + 8)
-	if variant != "yugi":
+		fill = body
 		var shadow := Rect2(4, top_height, size.x - 4, size.y - top_height - bottom_height + 7)
 		draw_rect(shadow, Color(0, 0, 0, 0.55))
-	if variant != "joey" or _middle == null: draw_rect(body, colors[0])
+	if variant != "joey" or _middle == null:
+		draw_rect(fill, colors[0])
 	if _middle != null:
-		draw_texture_rect(_middle, body, false)
+		if body_region.has_area():
+			draw_texture_rect_region(_middle, body, body_region)
+		else:
+			draw_texture_rect(_middle, body, false)
 		if variant in ["yugi", "joey"]:
 			var shade := Rect2(9, top_height, size.x - 18, size.y - top_height - bottom_height + 3)
 			draw_rect(shade, Color(0, 0, 0, 0.25 if variant == "yugi" else 0.42))
