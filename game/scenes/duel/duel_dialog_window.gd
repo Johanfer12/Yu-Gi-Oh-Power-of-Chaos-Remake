@@ -498,6 +498,12 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		_pointer = event.position - position
 		_hover = _pick(_pointer)
+		# Solo táctil: en Yugi y Joey los selectores 8/9 (descarte, materiales de ritual) tapan la
+		# fila de monstruos propia. Un toque sobre una carta del tablero la elige en vez de agarrar
+		# el marco; el arrastre sigue desde las zonas del marco sin carta debajo.
+		if type in [8, 9] and _hover < 0 and bool(event.get_meta("platform_touch", false)) \
+				and not _dragging and scene.has_method("_hit_card") and not scene._hit_card(event.position).is_empty():
+			return
 		# Las preguntas 1/2 de invocación por tributo admiten No con un toque exterior.
 		var can_cancel := (type == 1 and int(data.get("msg", -1)) in [1, 2]) \
 			or (type == 3 and int(data.get("default", -1)) >= 0)

@@ -21,6 +21,8 @@ func _ready() -> void:
 	_discard.unresizable = true
 	_discard.confirmed.connect(_confirm_discard)
 	add_child(_discard)
+	# Drive puede traer el duelo de otro dispositivo o retirarlo si allí terminó.
+	CloudSync.files_replaced.connect(_reload_saved)
 	if Paths.has_data():
 		CloudSync.sync_now(true)
 
@@ -29,6 +31,11 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready() \
 			and Paths.android_platform() and not disabled and Paths.has_data():
 		CloudSync.sync_now(true)
+
+
+func _reload_saved() -> void:
+	_saved = Store.read(Paths.save_dir)
+	refresh()
 
 
 func _resume() -> void:
@@ -90,4 +97,5 @@ func _confirm_discard() -> void:
 		return
 	_saved = {}
 	hide()
+	CloudSync.sync_now(false) # el descarte retira también la copia de Drive
 	_open_game.call()

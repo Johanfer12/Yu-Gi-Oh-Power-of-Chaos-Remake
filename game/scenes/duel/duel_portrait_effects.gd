@@ -856,7 +856,8 @@ void fragment() {
 			var scale_fixed := native_cos(counter * 8 + 128) >> 8
 			var size := star.texture.get_size()
 			var scaled := Vector2(int(size.x) * scale_fixed >> 8, int(size.y) * scale_fixed >> 8)
-			star.position = Vector2(layout.position(14)) - scaled / 2
+			# 40de30 resta la mitad entera del tamaño escalado (trunca los impares).
+			star.position = Vector2(layout.position(14)) - Vector2(int(scaled.x) / 2, int(scaled.y) / 2)
 			star.scale = scaled / size
 	elif counter >= 192:
 		var label := _sprite(owner, "kaiba", layout.resource(7), Vector2.ZERO)

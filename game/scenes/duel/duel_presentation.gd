@@ -1923,10 +1923,15 @@ func _render() -> void:
 				var transfer := 0 if counter < 128 else (counter - 128) * 4
 				_card(active.get("card", 0), DuelVisualMath.interpolate(from, to, transfer), true, Vector2(200, 290) * scale_fx / 65536.0, PI if (active.get("a", 0) & 1) else 0)
 				return
-			var weight := DuelVisualMath.cos_fx(mini(frame * 32, 256) / 2 - 128)
+			var counter := mini(frame * 32, 256)
+			if game in ["yugi", "kaiba"]:
+				# Y410030/Ka410030: la carta suma 0x20 y se recoloca en el mismo tick en que el
+				# buzón despacha el movimiento, antes de dibujarse (D49).
+				counter = mini((frame + 1) * 32, 256)
+				t = counter / 256.0
+			var weight := DuelVisualMath.cos_fx(counter / 2 - 128)
 			var angle_from: float = active.get("from_angle", PI if active.get("p", 0) == 1 else 0)
 			var angle_to: float = active.get("to_angle", angle_from)
-			var counter := mini(frame * 32, 256)
 			var face: bool = not active.get("hidden", false)
 			var squeeze := 1.0
 			if active.has("face_from"):

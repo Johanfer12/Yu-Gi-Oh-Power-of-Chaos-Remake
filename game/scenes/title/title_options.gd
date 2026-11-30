@@ -209,6 +209,25 @@ func save() -> void:
 	SaveData.save()
 
 
+## Yugi 4669d0 / Kaiba 468e80: placa, modo actual, tercio de la tira de bits y marco del
+## elemento señalado, en orden. Cada orden es [elemento, esquina, región de origen o null].
+## options_draw_test las coteja con el original.
+func panel_ops() -> Array:
+	var ops := []
+	if game == "joey" or alpha < 1.0:
+		return ops
+	if bits == 0:
+		ops.append([1, _pos(1), null])
+	else:
+		ops.append([2, _pos(2), null])
+		var w := _tex[3].get_width()
+		var x := (bits / 8 - 2) * w / 3
+		ops.append([3, _pos(3) + Vector2(x, 0), Rect2(x, 0, w / 3, _tex[3].get_height())])
+	if selected > 1:
+		ops.append([selected + 2, _pos(selected + 2), null])
+	return ops
+
+
 func _draw() -> void:
 	if alpha <= 0.0:
 		return
@@ -218,16 +237,13 @@ func _draw() -> void:
 		return
 	if game == "joey":
 		_draw_joey_controls()
-	elif bits == 0:
-		draw_texture(_tex[1], _pos(1))
-	else:
-		draw_texture(_tex[2], _pos(2))
-		var w := _tex[3].get_width()
-		var x := (bits / 8 - 2) * w / 3
-		draw_texture_rect_region(_tex[3], Rect2(_pos(3) + Vector2(x, 0), Vector2(w / 3, _tex[3].get_height())),
-				Rect2(x, 0, w / 3, _tex[3].get_height()))
-	if game != "joey" and selected > 1:
-		draw_texture(_tex[selected + 2], _pos(selected + 2))
+	for op in panel_ops():
+		var texture: Texture2D = _tex[op[0]]
+		if op[2] == null:
+			draw_texture(texture, op[1])
+		else:
+			var source: Rect2 = op[2]
+			draw_texture_rect_region(texture, Rect2(op[1], source.size), source)
 	# 42dea0: dos columnas de flechas y una pieza; Y/K segunda fila señalada.
 	var size := _piece_size()
 	var button := _pos(12).x

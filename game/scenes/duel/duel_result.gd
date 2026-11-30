@@ -273,6 +273,7 @@ func _write_replay(name: String, confirmed := false) -> void:
 		return
 	var duel := get_parent()
 	if duel != null and duel.has_method("make_replay") and duel.make_replay().save(path):
+		CloudSync.sync_now(false)
 		_after_replay()
 	else:
 		Audio.play_sfx("%s/voice/internal/unable.wav" % game)

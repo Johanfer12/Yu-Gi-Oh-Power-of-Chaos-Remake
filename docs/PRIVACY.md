@@ -10,8 +10,9 @@ and the developers receive no data from you.
 **Google Drive sync (optional).** If you choose *Settings → Save data → Google Drive… → Connect*,
 the game asks Google for the `drive.file` permission. With it the game can only see and change
 the files it creates itself, never your other Drive files. It creates one folder,
-`Power of Chaos Remake`, containing `system.json`: your card collection, decks, results and
-game progress, plus the name of the device that last uploaded it. That data goes directly
+`Power of Chaos Remake`, containing `system.json` (your card collection, decks, results and
+game progress), the duel in progress and your saved replays, plus the name of the device that
+last uploaded each file. That data goes directly
 from your device to your own Google Drive; it is not sent to the developers or to anyone else.
 
 The Google access token is stored only on your device, encrypted. *Disconnect* deletes it and
@@ -33,8 +34,9 @@ servidores propios, y los desarrolladores no reciben ningún dato tuyo.
 **Sincronización con Google Drive (opcional).** Si eliges *Ajustes → Partida → Google Drive… →
 Conectar*, el juego pide a Google el permiso `drive.file`. Con él solo puede ver y modificar
 los archivos que crea él mismo, nunca el resto de tu Drive. Crea una carpeta,
-`Power of Chaos Remake`, con `system.json`: tu colección de cartas, barajas, resultados y
-progreso, más el nombre del último dispositivo que la subió. Esos datos van directamente de tu
+`Power of Chaos Remake`, con `system.json` (tu colección de cartas, barajas, resultados y
+progreso), el duelo en curso y tus repeticiones guardadas, más el nombre del último
+dispositivo que subió cada archivo. Esos datos van directamente de tu
 dispositivo a tu propio Google Drive; no se envían a los desarrolladores ni a nadie más.
 
 El token de acceso de Google se guarda solo en tu dispositivo, cifrado. *Desconectar* lo borra y

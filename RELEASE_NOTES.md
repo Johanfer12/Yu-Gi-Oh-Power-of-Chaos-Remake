@@ -4,6 +4,13 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.53
+
+- **Google Drive: continue a duel on another device.** With Drive linked, the duel in progress (including a tournament match) and your saved replays now sync between PC and Android. Open the game selector on the other device and choose **Continue**. A duel that ends or is discarded on one device disappears from the other. The [privacy policy](docs/PRIVACY.md) lists the new files.
+- **Android rituals.** Tapping your monsters now offers them as ritual tributes. In Yugi and Joey the tribute window covers your monster row, and taps there used to grab the window instead of selecting the card.
+- **Kaiba.** The growing star in the Blue-Eyes summon portrait is centered like the original.
+- **Yugi and Kaiba.** Cards dealt or moved start their flight from the original first position.
+
 ## v0.1.0-alpha.52
 
 - **Google Drive on Android.** Linking a new account opens Google's permission screen through Google Play Services and returns straight to the game, without entering a code at `google.com/device`.
