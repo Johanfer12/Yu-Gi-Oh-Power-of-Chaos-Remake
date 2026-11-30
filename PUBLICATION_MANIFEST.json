@@ -250,7 +250,7 @@
     "tools/android/build_apk.py": "338f6122cc0280ec7ea8f30e27b71968a66538ff4ff2c71053778bfccd8536ab",
     "tools/android/DriveAuthorization.java": "6361f532765e923b9d1cbe3d838aed529161e48e364fdfd8ccc91354d68a51e8",
     "tools/android/pack_data.gd": "c4a314755679e4834a6b480104498c87f38e4e690f59db5d44146f5c377093e1",
-    "tools/build_android.py": "80ac4aa1bd8f8629e838378a6fba7b3cd2f4fc8563a505ae1dcbadb6ddda2b9e",
+    "tools/build_android.py": "f608aadc613f2e63878786a22cfb632bb61c673360524a752b50d09366d893b9",
     "tools/build_windows.py": "f7ea94568afd68f5c927f6e9e14ec03bd6b3ead2267b2dff4f123ed0eebe7245",
     "tools/configure_android_builder.py": "7183d283addd9507b4a459d015c481d28d382c24740048e55479b4b424906e61",
     "tools/importer_entry.py": "3bba2ec590679d496eccf9f3e9637255e1de47bea0910fce0afa0d0e7283a894",
