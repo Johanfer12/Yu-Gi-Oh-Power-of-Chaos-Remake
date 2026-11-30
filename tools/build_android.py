@@ -66,7 +66,9 @@ def build(cache: Path, out: Path, keystore: Path | None, abi: str = "arm64",
     work = out / "work"
     work.mkdir()
     java, sdk = java_home(), android_sdk()
-    env = dict(os.environ, JAVA_HOME=str(java), PATH=str(java / "bin") + os.pathsep + os.environ["PATH"])
+    # Gradle rechaza ANDROID_HOME y ANDROID_SDK_ROOT distintos (los runners de GitHub traen dos SDK).
+    env = dict(os.environ, JAVA_HOME=str(java), PATH=str(java / "bin") + os.pathsep + os.environ["PATH"],
+               ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk))
     release = keystore is not None
     if keystore is None and check_keystore is not None:
         keystore = check_keystore
