@@ -38,6 +38,8 @@ def install_engine(cache: Path, android: bool = False) -> Path:
     template = cache / "windows_release_x86_64.exe"
     # Android templates come from the same verified archive (build_android.py).
     templates = [template.name, "android_debug.apk", "android_release.apk"]
+    if android:
+        templates.append("android_source.zip")
     if not editor.is_file() or not editor_binary.is_file() or not all((cache/name).is_file() for name in templates):
         base = f"https://github.com/godotengine/godot-builds/releases/download/{GODOT_VERSION}-stable/"
         with tempfile.TemporaryDirectory(prefix="godot-download-") as directory:

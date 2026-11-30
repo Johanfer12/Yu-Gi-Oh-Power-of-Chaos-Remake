@@ -771,6 +771,7 @@ func _collect_native_events() -> void:
 				_lp_held.erase(side)
 				_emit("lp_popup_clear", {"p": side})
 			"4532c0": _emit("shuffle", {"p": int(args[1])})
+			"453b60": _emit("cmd", {"op": 5, "p": engine.cmd_p(), "args": [0, 0, 0]})
 			"4516a0": _emit("cmd", {"op": 0x14, "p": (engine.m.u16(JoeyMem.CMD) >> 15) & 1, "args": [0, 0, 0]})
 			"451b80": _emit("cmd", {"op": 4, "p": (engine.m.u16(JoeyMem.CMD) >> 15) & 1, "args": [int(args[1]), 0, 0]})
 			"486ca0": _emit("zone_marker", {"type": 0, "p": int(args[0]), "zone": int(args[1])})

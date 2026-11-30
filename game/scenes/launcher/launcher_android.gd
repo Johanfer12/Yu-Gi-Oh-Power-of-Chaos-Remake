@@ -26,6 +26,7 @@ const MUSIC_DB := 0.0
 const SILENT_DB := -60.0
 const LOOP_FADE := 2.5                    # segundos de fundido al empezar y al acabar la vuelta
 const EXIT_FADE := 0.4                    # fundido de salida al elegir juego
+const SUPPORTED_LANGUAGES := ["s", "e"]
 
 var _selected := 0
 var _music := AudioStreamPlayer.new()
@@ -86,7 +87,6 @@ func _ready() -> void:
 	_resources.theme = preload("res://scenes/launcher/dialog_theme.gd").theme()
 	_resources.pressed.connect(func() -> void: _resource_import.open([] as Array[String]))
 	_resources.disabled = Paths.storage_error
-	_refresh_resources()
 	add_child(_resources)
 	add_child(_controls)
 	_controls.exit_requested.connect(func() -> void: get_tree().quit())
@@ -94,32 +94,38 @@ func _ready() -> void:
 	add_child(_release_footer)
 	Updates.changed.connect(func() -> void: _controls.update_available = Updates.state == "available")
 	_controls.update_available = Updates.state == "available"
-	for code in ["s", "e"]:
+	for code in SUPPORTED_LANGUAGES:
 		_language.add_item(Assets.LANGUAGES[code])
 	_language.item_selected.connect(func(index: int) -> void:
-		Assets.remember_language(["s", "e"][index])
-		_language.tooltip_text = Tips.text("language", Assets.lang)
-		_refresh_resources()
-		_continue_duel.refresh()
-		_release_footer.refresh()
-		queue_redraw())
-	_language.select(0 if Assets.lang == "s" else 1)
-	_language.tooltip_text = Tips.text("language", Assets.lang)
+		Assets.remember_language(SUPPORTED_LANGUAGES[index])
+		_language_updated())
 	_language.add_theme_font_size_override("font_size", 16)
 	add_child(_language)
 	_continue_duel.sync_required.connect(_controls.open_cloud_dialog)
 	add_child(_continue_duel)
+	_language_updated()
 	_layout()
 
 	Audio.stop_music()
 	_music.stream = MUSIC
 	_music.bus = Audio.LAUNCHER_MUSIC_BUS
 	_controls.changed.connect(_update_music_mute)
-	_controls.changed.connect(_continue_duel.refresh)
+	_controls.changed.connect(_language_updated)
 	_update_music_mute()
 	_music.finished.connect(_start_music)
 	add_child(_music)
 	_start_music()
+
+
+func _language_updated() -> void:
+	if Assets.lang not in SUPPORTED_LANGUAGES:
+		Assets.set_language(Assets.LANG_FALLBACK)
+	_language.select(SUPPORTED_LANGUAGES.find(Assets.lang))
+	_language.tooltip_text = Tips.text("language", Assets.lang)
+	_refresh_resources()
+	_continue_duel.refresh()
+	_release_footer.refresh()
+	queue_redraw()
 
 
 func _refresh_resources() -> void:

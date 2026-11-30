@@ -25,6 +25,36 @@ APK_ASSETS = {
 }
 
 
+def install_drive_plugin(stage, template):
+    build = stage / "android/build"
+    with zipfile.ZipFile(template) as source:
+        source.extractall(build)
+    java = build / "src/main/java/org/porttesting/drive/DriveAuthorization.java"
+    java.parent.mkdir(parents=True)
+    shutil.copyfile(Path(__file__).with_name(java.name), java)
+    replacements = {
+        "build.gradle": ('\ndependencies {', '\ndependencies {\n    implementation "com.google.android.gms:play-services-auth:22.0.0"'),
+        "src/main/AndroidManifest.xml": ('        <profileable',
+            '        <meta-data android:name="org.godotengine.plugin.v2.DriveAuthorization"\n'
+            '            android:value="org.porttesting.drive.DriveAuthorization" />\n        <profileable'),
+    }
+    for name, (before, after) in replacements.items():
+        path = build / name
+        source = path.read_text(encoding="utf-8")
+        if source.count(before) != 1:
+            raise ValueError(f"Unexpected Godot Android template layout: {name}")
+        path.write_text(source.replace(before, after), encoding="utf-8", newline="\n")
+    # Godot captures the wrapper's output. A persistent daemon can keep its pipes open on Windows.
+    with (build / "gradle.properties").open("a", encoding="utf-8", newline="\n") as properties:
+        properties.write("\norg.gradle.daemon=false\n")
+    (stage / "android/.gdignore").touch()
+    with template.open("rb") as archive:
+        identifier = f"{template.as_posix()} [{hashlib.file_digest(archive, 'md5').hexdigest()}]"
+    (stage / "android/.build_version").write_text(identifier + "\n", encoding="utf-8")
+    config = (build / "config.gradle").read_text(encoding="utf-8")
+    return re.search(r"compileSdk\s*:\s*(\d+)", config)[1], re.search(r"buildTools\s*:\s*'([^']+)'", config)[1]
+
+
 def preset_for_abi(source: bytes, abi: str) -> bytes:
     if abi == "arm64":
         return source
@@ -138,6 +168,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default=shutil.which("godot_console") or "godot_console")
     parser.add_argument("--sdk", type=Path, default=Path(os.environ.get("ANDROID_HOME") or Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk"))
+    parser.add_argument("--android-template", type=Path, help="android_source.zip from the matching Godot export templates")
     # Codex de Microsoft Store conserva el certificado establecido en Roaming virtualizado.
     established_key = Path(os.environ["LOCALAPPDATA"]) / "Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Roaming/Godot/keystores/debug.keystore"
     parser.add_argument("--debug-keystore", type=Path, default=established_key if established_key.is_file()
@@ -186,6 +217,8 @@ def main():
         (work / f'v{CODE}-build-manifest.json').write_text(json.dumps(report, indent=2), encoding='utf8')
         return
     assert args.debug_keystore.is_file(), "Missing established Android debug keystore"
+    if (args.engine_only and not args.android_template) or (args.android_template and not args.android_template.is_file()):
+        parser.error("APK builds require --android-template pointing to Godot's android_source.zip")
     if not args.first_build and not args.release:
         assert args.previous_apk.is_file(), "Missing previous APK for certificate comparison"
     if not args.engine_only:
@@ -206,8 +239,20 @@ def main():
         ".godot", "tests", "temp", "artifacts", "unused", "*.uid", "share_smoke.gd"))
     staged_preset = STAGE / "export_presets.cfg"
     expected_preset = preset_for_abi((ROOT / "game/export_presets.cfg").read_bytes(), args.abi)
-    if args.abi == "armv7":
-        staged_preset.write_bytes(expected_preset)
+    if args.android_template:
+        template = args.android_template.resolve()
+        gradle_settings = ('gradle_build/use_gradle_build=true\n'
+                           'gradle_build/compress_native_libraries=true\n'
+                           f'gradle_build/android_source_template={json.dumps(template.as_posix(), ensure_ascii=False)}')
+        expected_preset, count = re.subn(rb"(?m)^gradle_build/use_gradle_build=false(?=\r?$)",
+                                        lambda _: gradle_settings.encode("utf-8"), expected_preset)
+        if count != 1:
+            raise ValueError("Expected one Android Gradle export setting")
+        compile_sdk, build_tools = install_drive_plugin(STAGE, template)
+        if not ((args.sdk / "platforms" / f"android-{compile_sdk}" / "android.jar").is_file()
+                and (args.sdk / "build-tools" / build_tools / "aapt.exe").is_file()):
+            raise ValueError(f"Install Android SDK packages platforms;android-{compile_sdk} and build-tools;{build_tools}")
+    staged_preset.write_bytes(expected_preset)
     validation = OUT / f"v{CODE}-validation"
     validation.mkdir(exist_ok=True)
     # El empaquetado solo necesita Paths, sin arrancar los autoloads del juego.
@@ -250,6 +295,11 @@ def main():
         assert signer_certificate(signed) == signer_certificate(previous), "Certificate changed; update would require uninstalling"
     run([str(tools / "zipalign.exe"), "-c", "-P", "16", "-v", "4", str(apk)], f"v{CODE}-alignment.log")
     badging = run([str(tools / "aapt.exe"), "dump", "badging", str(apk)], f"v{CODE}-package.log", cwd=OUT)
+    if args.android_template:
+        manifest = run([str(tools / "aapt.exe"), "dump", "xmltree", str(apk), "AndroidManifest.xml"],
+                       f"v{CODE}-android-manifest.log", cwd=OUT)
+        if "org.godotengine.plugin.v2.DriveAuthorization" not in manifest:
+            raise RuntimeError("Android APK is missing the Drive authorization plugin")
     if args.release:
         identity = next((line for line in badging.splitlines() if line.startswith("package: ")), "")
         if f"versionName='{TAG[1:]}'" not in identity or f"versionCode='{CODE}'" not in identity:
@@ -265,6 +315,8 @@ def main():
     source_hashes = {}
     for path in sorted(STAGE.rglob('*')):
         if path.is_file() and '.godot' not in path.relative_to(STAGE).parts and path.suffix in ['.gd', '.cfg', '.godot', '.svg']:
+            if path.is_relative_to(STAGE / "android"):
+                continue
             source = ROOT / 'game' / path.relative_to(STAGE)
             if source.name == "project.godot" and source.parent == ROOT / "game":
                 expected = hashlib.sha256(android_project(source.read_text(encoding="utf8")).encode("utf8")).hexdigest()

@@ -439,11 +439,10 @@ func f409d00() -> int:
 			cmd_advance()
 		5:
 			f453b60(0)
-			# Insercion en la lista de efectos omitida.
 			cmd_advance()
 		6:
-			# Espera de la lista de efectos omitida.
-			cmd_finish()
+			if not visual_busy("effects"):
+				cmd_finish()
 	return 0
 
 

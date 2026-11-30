@@ -431,8 +431,8 @@ static func _shuffle(owner: Node2D, event: Dictionary, counter: int) -> void:
 	if counter > 63 and counter < 257:
 		var frame := _asset(owner, "deck_shuf_waku_?", center)
 		var cards := _asset(owner, "deck_shuf%d" % (counter / 8 % 5 + 1), center + Vector2(0, 26))
-		if owner.game == "joey" and frame:
-			# 453560 usa la altura del marco para anclar ambos dibujos.
+		if frame:
+			# Y43a5c0/Ka43ace0/Jo453560 usan la altura del marco para anclar ambos dibujos.
 			var frame_half := frame.texture.get_size() / 2.0
 			frame.position += frame_half - frame_half.floor()
 			if cards:
@@ -442,12 +442,13 @@ static func _shuffle(owner: Node2D, event: Dictionary, counter: int) -> void:
 	var weight := 256 - transition * 4
 	var p := int(event.get("p", 0)) & 1
 	var deck: Vector2 = event.get("deck_pos", Geometry.DECK[p])
-	if owner.game == "joey":
-		# 453560 consulta 45c140 con el índice cero, que incluye la profundidad visible.
+	if owner.has_method("pile_object_position"):
+		# Y442130/Ka442740/Jo45c140 con el índice cero incluyen la profundidad visible.
 		deck = owner.pile_object_position(p, DuelMem.LOC_DECK, 0)
 	var pos := center + Vector2(Math.trunc_div(int(deck.x - center.x) * weight, 256), Math.trunc_div(int(deck.y - center.y) * weight, 256))
 	var frame := _asset(owner, "deck_shuf_waku_?", pos, (128 + transition * 2) * 256, transition * 4)
-	if owner.game == "joey" and frame:
+	if frame:
+		# Los tres juegos truncan el tamaño escalado y la esquina del marco.
 		var size := (frame.texture.get_size() * frame.scale).floor()
 		frame.scale = size / frame.texture.get_size()
 		frame.position += size / 2.0 - (size / 2.0).floor()

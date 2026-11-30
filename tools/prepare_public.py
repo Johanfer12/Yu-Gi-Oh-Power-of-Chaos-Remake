@@ -17,7 +17,7 @@ TOOL_TOP = {"tools/pyproject.toml", "tools/prepare_public.py", "tools/build_wind
             "tools/prepare_android_public.py", "tools/public_android/README.md", "tools/public_android/README.es.md",
             ".github/workflows/build-windows.yml", "game/export_presets.cfg",
             # CI builds the APK from the Android snapshot of this same tree (build_android.py).
-            "tools/build_android.py", "tools/android/build_apk.py", "tools/android/pack_data.gd",
+            "tools/build_android.py", "tools/android/build_apk.py", "tools/android/pack_data.gd", "tools/android/DriveAuthorization.java",
             "game/tests/android_bundle_test.gd", "game/tests/android_engine_bundle_test.gd",
             "game/assets/icons/launcher-adaptive-foreground.svg", "game/assets/icons/launcher-adaptive-background.svg",
             "game/assets/icons/launcher-adaptive-monochrome.svg"}

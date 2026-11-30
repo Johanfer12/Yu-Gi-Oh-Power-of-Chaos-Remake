@@ -42,7 +42,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.tool_cache }}/poc-godot-4.7.2
-          key: godot-windows-4.7.2-verified-v2
+          key: godot-windows-4.7.2-verified-v3
       # El secreto del cliente OAuth de Google Drive tampoco se publica: se escribe en
       # project.godot solo en el runner, antes de exportar el APK y el EXE.
       # Dos clientes: el de dispositivo (codigo) y el de escritorio (navegador, sin codigo). Cada
@@ -69,6 +69,11 @@ jobs:
           [IO.File]::WriteAllText($path, $text)
       # La clave de firma solo existe como secreto del repositorio. Sin ella (forks) se compila
       # con una clave desechable para comprobar el APK, pero una etiqueta exige la publicada.
+      - name: Instalar plataforma Android para Gradle
+        run: |
+          $sdkmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools/latest/bin/sdkmanager.bat'
+          & $sdkmanager 'platforms;android-36' 'build-tools;36.1.0'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Compilar y firmar APK Android ARM64 y ARMv7
         env:
           ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}

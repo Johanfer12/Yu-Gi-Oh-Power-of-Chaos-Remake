@@ -1,7 +1,8 @@
 extends Node
 ## Sincroniza saves/system.json entre PC y Android a traves de Google Drive.
 ## Vinculacion por navegador en escritorio (PKCE y respuesta a un puerto local 127.0.0.1).
-## Android y las versiones sin cliente de escritorio usan un codigo en google.com/device.
+## Android usa Google Play Services. El codigo de dispositivo se conserva para sesiones antiguas
+## y como respaldo en escritorio cuando falta su cliente OAuth.
 ## Permiso drive.file (solo ve lo que crea el juego) y la
 ## API REST v3 sin SDK. A diferencia de SmartTube no sobrescribe a ciegas: compara los MD5
 ## local y remoto con los del ultimo acuerdo y, si cambiaron ambos, pregunta al jugador.
@@ -39,12 +40,16 @@ var _desktop_secret := ""
 var _token_client := "tv"
 var browser_mode := false
 var _refresh_token := ""
+var _android_account := "" # ID de permiso de Drive, liga los tokens nuevos a la misma cuenta.
+var _android_auth: Object
+var _android_request := 0
 var _access_token := ""
 var _access_expiry := 0.0
 var _sync := {}
 var _remote := {}
 var _remote_body := PackedByteArray()
 var _busy := false
+var _unlinking := false
 var _queued := false
 var _queued_download := false
 var _entry_sync_complete := false
@@ -54,6 +59,8 @@ var _upload_timer := Timer.new()
 
 
 func _ready() -> void:
+	if OS.has_feature("android") and Engine.has_singleton("DriveAuthorization"):
+		_android_auth = Engine.get_singleton("DriveAuthorization")
 	_client_id = str(ProjectSettings.get_setting("cloud_sync/client_id", ""))
 	_client_secret = str(ProjectSettings.get_setting("cloud_sync/client_secret", ""))
 	_desktop_id = str(ProjectSettings.get_setting("cloud_sync/desktop_client_id", ""))
@@ -82,6 +89,7 @@ func reload() -> void:
 			_sync[key] = str(config.get_value("sync", key, ""))
 		last_sync = int(config.get_value("sync", "last_sync", 0))
 	_refresh_token = ""
+	_android_account = ""
 	_access_token = ""
 	_token_client = "tv"
 	var file := FileAccess.open_encrypted_with_pass(_token_path(), FileAccess.READ, _token_key())
@@ -90,6 +98,10 @@ func reload() -> void:
 		if _refresh_token.begins_with("desktop:"):
 			_token_client = "desktop"
 			_refresh_token = _refresh_token.trim_prefix("desktop:")
+		elif _refresh_token.begins_with("android:"):
+			_token_client = "android"
+			_android_account = _refresh_token.trim_prefix("android:")
+			_refresh_token = ""
 	_set_state("idle" if linked() else "off")
 
 
@@ -98,6 +110,8 @@ func reload() -> void:
 func available() -> bool:
 	if Paths.storage_error:
 		return false
+	if _token_client == "android" or (not linked() and uses_android_auth()):
+		return is_instance_valid(_android_auth)
 	if linked():
 		var credentials := _token_credentials()
 		return credentials[0] != "" and credentials[1] != ""
@@ -108,13 +122,17 @@ func _use_browser_link() -> bool:
 	return not Paths.android_platform() and _desktop_id != "" and _desktop_secret != ""
 
 
+func uses_android_auth() -> bool:
+	return OS.has_feature("android") or is_instance_valid(_android_auth)
+
+
 ## [id, secreto] del cliente que emitio el token guardado.
 func _token_credentials() -> Array:
 	return [_desktop_id, _desktop_secret] if _token_client == "desktop" else [_client_id, _client_secret]
 
 
 func linked() -> bool:
-	return _refresh_token != ""
+	return _refresh_token != "" or _android_account != ""
 
 
 func blocks_game_entry() -> bool:
@@ -144,6 +162,9 @@ func link() -> void:
 	verification_url = ""
 	browser_mode = _use_browser_link()
 	_set_state("linking")
+	if uses_android_auth():
+		await _link_android(serial)
+		return
 	if browser_mode:
 		await _link_browser(serial)
 		return
@@ -190,6 +211,66 @@ func link() -> void:
 		return
 	if serial == _link_serial:
 		_set_state("off", "El código caducó. / The code expired.")
+
+
+func _link_android(serial: int) -> void:
+	var result := await _authorize_android(true)
+	if serial != _link_serial:
+		return
+	if result.token == "":
+		_set_state("off", "" if result.error == "cancelled" else _android_error(result.error))
+		return
+	var account := await _drive_account(result.token)
+	if serial != _link_serial:
+		return
+	if account.is_empty():
+		_set_state("off", "No se pudo comprobar la cuenta en Drive. / Could not verify the account in Drive.")
+		return
+	if not _store_token(account, "android"):
+		_set_state("off", "No se pudo guardar la vinculación de Drive. / Could not save the Drive connection.")
+		return
+	_accept_token({"access_token": result.token})
+	_sync = {}
+	_set_state("idle")
+	sync_now(true)
+
+
+func _authorize_android(interactive: bool, rejected_token := "") -> Dictionary:
+	if not is_instance_valid(_android_auth):
+		return {"token": "", "error": "unavailable"}
+	_android_request += 1
+	var request := _android_request
+	var serial := _link_serial
+	var result := {}
+	var receive := func(id: int, token: String, error: String) -> void:
+		if id == request:
+			result.merge({"token": token, "error": error})
+	var signal_result := Signal(_android_auth, &"authorization_result")
+	signal_result.connect(receive)
+	_android_auth.authorize(request, interactive, rejected_token)
+	var deadline := Time.get_ticks_msec() + (125000 if interactive else 35000)
+	while result.is_empty() and serial == _link_serial and Time.get_ticks_msec() < deadline:
+		await get_tree().create_timer(0.1).timeout
+	signal_result.disconnect(receive)
+	if result.is_empty():
+		_android_auth.cancelAuthorization(request)
+	return result if not result.is_empty() else {"token": "", "error": "timeout"}
+
+
+func _drive_account(token: String) -> String:
+	var about := await _request(HTTPClient.METHOD_GET, _api + "/drive/v3/about?fields=user(permissionId)",
+			["Authorization: Bearer " + token], PackedByteArray())
+	if about.code != 200:
+		return ""
+	return str(_json(about).get("user", {}).get("permissionId", ""))
+
+
+func _android_error(error: String) -> String:
+	if error == "consent_required":
+		return "Drive requiere autorización. Desconecta y vuelve a conectar. / Drive requires authorization. Disconnect and reconnect."
+	if error == "timeout":
+		return "Google Play no respondió a tiempo. / Google Play did not respond in time."
+	return "Google Play no pudo autorizar Drive (%s). / Google Play could not authorize Drive." % error
 
 
 ## Navegador del sistema con la pagina de Google; la respuesta llega a 127.0.0.1:<puerto>.
@@ -311,16 +392,26 @@ func cancel_link() -> void:
 
 
 func unlink() -> void:
+	if _unlinking or _busy:
+		return
+	_unlinking = true
 	_link_serial += 1
 	_upload_timer.stop()
+	if _token_client == "android" and linked():
+		_set_state("syncing")
+		if await _ensure_token():
+			_post_form(_oauth + "/revoke", {"token": _access_token})
 	if _refresh_token != "":
 		_post_form(_oauth + "/revoke", {"token": _refresh_token}) # sin esperar: basta con olvidarlo aqui
 	_forget_session()
+	_unlinking = false
 	_set_state("off")
 
 
 func _forget_session() -> void:
 	_refresh_token = ""
+	_android_account = ""
+	_token_client = "tv"
 	_access_token = ""
 	_sync = {}
 	_entry_sync_complete = false
@@ -334,7 +425,7 @@ func _forget_session() -> void:
 ## allow_download: solo desde el selector de juegos, donde reemplazar la partida es seguro.
 ## Tras un guardado en mitad del juego solo se sube; lo remoto espera al selector.
 func sync_now(allow_download := true) -> void:
-	if not linked() or not available() or state in ["linking", "conflict"]:
+	if _unlinking or not linked() or not available() or state in ["linking", "conflict"]:
 		return
 	if allow_download:
 		_entry_sync_complete = false
@@ -591,8 +682,24 @@ func _download() -> Dictionary:
 
 # --- OAuth y HTTP --------------------------------------------------------------------------
 
-func _ensure_token() -> bool:
+func _ensure_token(rejected_token := "") -> bool:
 	if _access_token != "" and Time.get_unix_time_from_system() < _access_expiry - 60.0:
+		return true
+	if _token_client == "android":
+		var serial := _link_serial
+		var result := await _authorize_android(false, rejected_token)
+		if serial != _link_serial:
+			return false
+		if result.token == "":
+			detail = _android_error(result.error)
+			return false
+		var account := await _drive_account(result.token)
+		if serial != _link_serial:
+			return false
+		if account.is_empty() or account != _android_account:
+			detail = "No se pudo confirmar la cuenta vinculada. / Could not verify the linked account."
+			return false
+		_accept_token({"access_token": result.token})
 		return true
 	var credentials := _token_credentials()
 	var response := await _post_form(_oauth + "/token", {"client_id": credentials[0], "client_secret": credentials[1],
@@ -620,8 +727,9 @@ func _api_request(method: int, url: String, headers: Array = [], body := PackedB
 		var response := await _request(method, url, headers + ["Authorization: Bearer " + _access_token], body)
 		if response.code != 401 or attempt == 1:
 			return response
+		var rejected_token := _access_token
 		_access_token = "" # caducado antes de tiempo: renovar una vez
-		if not await _ensure_token():
+		if not await _ensure_token(rejected_token):
 			return response
 	return {}
 
@@ -686,10 +794,11 @@ func _store_token(token: String, client := "tv") -> bool:
 	var file := FileAccess.open_encrypted_with_pass(_token_path(), FileAccess.WRITE, _token_key())
 	if file == null:
 		return false
-	# Los tokens del cliente de escritorio llevan prefijo; los antiguos, sin prefijo, son "tv".
-	file.store_string(("desktop:" if client == "desktop" else "") + token)
+	# Android solo guarda la identidad de Drive. Los tokens antiguos llevan su prefijo original.
+	file.store_string(token if client == "tv" else client + ":" + token)
 	file.close()
-	_refresh_token = token
+	_refresh_token = "" if client == "android" else token
+	_android_account = token if client == "android" else ""
 	_token_client = client
 	return true
 

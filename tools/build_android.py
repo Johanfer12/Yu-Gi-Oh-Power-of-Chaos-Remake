@@ -83,6 +83,7 @@ def build(cache: Path, out: Path, keystore: Path | None, abi: str = "arm64",
     apk = out / apk_name
     subprocess.run([sys.executable, str(source / "tools/android/build_apk.py"), "--engine-only",
                     "--release" if release else "--first-build", "--abi", abi, "--godot", str(godot), "--sdk", str(sdk),
+                    "--android-template", str((cache / "android_source.zip").resolve()),
                     "--debug-keystore", str(keystore.resolve()), "--work", str(work / "build"),
                     "--output", str(apk)], check=True, env=env)
     shutil.copyfile(work / "build" / metadata_name, out / metadata_name)

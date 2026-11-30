@@ -4,6 +4,13 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.52
+
+- **Google Drive on Android.** Linking a new account opens Google's permission screen through Google Play Services and returns straight to the game, without entering a code at `google.com/device`.
+- **Joey.** An Exodia victory in a normal duel plays the full Exodia scene again before the result, instead of jumping to the result screen.
+- **Yugi and Kaiba.** The deck shuffle plays its four sounds at the original times, starts from the top of the deck, and keeps the cards aligned with the frame.
+- **Android launcher.** The Joey LAN lobby uses the language selected in the launcher. On Android, the launcher offers English and Spanish and switches an older preference for another language to English.
+
 ## v0.1.0-alpha.51
 
 - **Android Back gesture.** Use the system gesture to leave game options, the duel-mode menu, and the deck editor.

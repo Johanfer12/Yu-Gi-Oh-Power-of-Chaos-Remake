@@ -24,8 +24,8 @@ func _refresh() -> void:
 	get_ok_button().text = "Cerrar" if spanish else "Close"
 	var lines := PackedStringArray()
 	if not CloudSync.available():
-		lines.append("La sincronización no está configurada en esta versión (falta el cliente OAuth)." if spanish
-				else "Sync is not configured in this build (missing OAuth client).")
+		lines.append("Google Drive no está disponible en esta versión." if spanish
+				else "Google Drive is unavailable in this build.")
 		if CloudSync.linked():
 			_add("Desconectar" if spanish else "Disconnect", "unlink")
 	else:
@@ -35,7 +35,10 @@ func _refresh() -> void:
 						else "Sync cards, decks and results between PC and Android through your Google Drive. The game can only see the files it creates.")
 				_add("Conectar" if spanish else "Connect", "link")
 			"linking":
-				if CloudSync.browser_mode:
+				if CloudSync.uses_android_auth():
+					lines.append("Elige una cuenta de Google y permite el acceso a Drive." if spanish
+							else "Choose a Google account and grant Drive access.")
+				elif CloudSync.browser_mode:
 					lines.append("Se abrió tu navegador con la página de Google: elige tu cuenta y permite el acceso. Esta ventana se actualizará sola." if spanish
 							else "Your browser opened Google's page: choose your account and allow access. This window updates by itself.")
 					if CloudSync.verification_url != "":
