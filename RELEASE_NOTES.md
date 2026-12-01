@@ -4,6 +4,13 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.55
+
+- **Cards added to the hand flash.** When an effect adds a card to the hand or picks one from it, such as Sangan, Witch of the Black Forest or Crush Card Virus, the card flashes with a highlighted frame as in the original. This works in Yugi and Kaiba, for both your hand and your opponent's (issue #36).
+- **Joey: Field Spells.** A Field Spell flies from the hand to its own zone and activates there. Before, it jumped on arrival and showed two copies during the activation flash.
+- **Smoother edges.** The duel start and result banners and the damage numbers keep smooth edges when the window is enlarged.
+- **Kaiba.** The animated bands in the card-detail panel ripple only the card text, as in the original.
+
 ## v0.1.0-alpha.54
 
 - **Android: confirm before using a card.** In Menu mode, when the game asks you to pick a card (a Tribute, an effect target, a monster to equip, or Fusion and Ritual materials), the first tap shows the card in the detail panel with a **Use** button. Tap **Use** to choose it, or tap elsewhere to look at another card. Hold mode still picks with one tap, and attack targets are still chosen with one tap.

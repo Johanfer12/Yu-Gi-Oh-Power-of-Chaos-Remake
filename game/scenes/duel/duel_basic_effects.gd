@@ -4,6 +4,7 @@ const Math = preload("res://scenes/duel/duel_visual_math.gd")
 const Geometry = preload("res://scenes/duel/duel_geometry.gd")
 const Portrait = preload("res://scenes/duel/duel_portrait_effects.gd")
 const RegionBatch = preload("res://scenes/duel/duel_region_batch.gd")
+const KeyedEdge = preload("res://scenes/duel/keyed_edge.gd")
 static var _white_card: Shader
 static var _attacks: Dictionary = {}
 static var _break_noise := PackedInt32Array()
@@ -117,7 +118,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 		if d.get("native_activation", false):
 			# 450260 recibe el objeto visual; la zona lógica puede estar ya retirada.
 			exists = true
-			d["center"] = Geometry.location(p, loc, slot, duel.m.u8(DuelMem.pl(p) + 2))
+			d["center"] = Geometry.location(p, loc, slot, duel.m.u8(DuelMem.pl(p) + 2), str(d.get("game", "")))
 			if loc == 11:
 				d["hand_slot"] = slot
 				d["effect_size"] = Geometry.HAND_SIZE
@@ -568,6 +569,7 @@ static func _damage_number(owner: Node2D, amount: int, center: Vector2, progress
 		digit.centered = false
 		digit.region_enabled = true
 		digit.region_rect = Rect2(glyph * width, 0, width, height)
+		KeyedEdge.apply(digit)
 		digit.position = Vector2(right, y)
 		owner.add_child(digit)
 

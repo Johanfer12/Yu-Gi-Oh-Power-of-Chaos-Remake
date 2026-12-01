@@ -261,8 +261,9 @@ var _detail := RichTextLabel.new()
 var _detail_reveal := preload("res://core/card_detail_reveal.gd").new()
 var _detail_wave: KaibaDetailWave
 var _detail_wave_main_tick := -1
-var _detail_wave_copy: BackBufferCopy
-var _detail_wave_rows: Array[ColorRect] = []
+## Cada franja: ocho líneas recortadas a 1 px con una copia del texto desplazada.
+var _detail_wave_rows: Array[Control] = []
+var _detail_wave_labels: Array[RichTextLabel] = []
 var _stats := Label.new()
 var _detail_clip: Control
 var _detail_scroll: NativeScrollBar
@@ -637,22 +638,26 @@ func _build_detail() -> void:
 		_detail_scroll.scrolled.connect(func(value: int): _detail.position.y = -value)
 		add_child(_detail_scroll)
 		if game == "kaiba":
+			# 448a00 vuelve a copiar cada línea de la superficie del texto, desplazada
+			# (r&3)-2 y con alfa, encima del panel. No se relee la pantalla.
 			_detail_wave = KaibaDetailWave.new()
-			_detail_wave_copy = BackBufferCopy.new()
-			_detail_wave_copy.copy_mode = BackBufferCopy.COPY_MODE_RECT
-			_detail_wave_copy.rect = Rect2(-2, 0, native_box.size.x + 4, native_box.size.y)
-			_detail_wave_copy.hide()
-			_detail_clip.add_child(_detail_wave_copy)
 			for _band in 3:
-				var band := ColorRect.new()
-				var effect := ShaderMaterial.new()
-				effect.shader = preload("res://scenes/deck_editor/kaiba_detail_wave.gdshader")
-				band.material = effect
+				var band := Control.new()
 				band.size = Vector2(native_box.size.x, 8)
 				band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				band.hide()
 				_detail_clip.add_child(band)
 				_detail_wave_rows.append(band)
+				for line in 8:
+					var strip := Control.new()
+					strip.position = Vector2(0, line)
+					strip.size = Vector2(native_box.size.x, 1)
+					strip.clip_contents = true
+					strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					band.add_child(strip)
+					var copy: RichTextLabel = _detail.duplicate()
+					strip.add_child(copy)
+					_detail_wave_labels.append(copy)
 
 
 func _advance_detail_wave(right_held: bool) -> void:
@@ -660,7 +665,6 @@ func _advance_detail_wave(right_held: bool) -> void:
 		return
 	_detail_wave.tick(not _detail_card.is_empty(), right_held,
 		int(_detail_clip.size.y), _detail.get_content_height())
-	_detail_wave_copy.visible = not _detail_wave.bands.is_empty()
 	for index in _detail_wave_rows.size():
 		var row := _detail_wave_rows[index]
 		row.visible = index < _detail_wave.bands.size()
@@ -669,9 +673,15 @@ func _advance_detail_wave(right_held: bool) -> void:
 		var band: Dictionary = _detail_wave.bands[index]
 		var shifts: PackedInt32Array = band.shifts
 		row.position.y = band.y
-		row.material.set_shader_parameter("upper", Vector4(shifts[0], shifts[1], shifts[2], shifts[3]))
-		row.material.set_shader_parameter("lower", Vector4(shifts[4], shifts[5], shifts[6], shifts[7]))
-		row.material.set_shader_parameter("strength", band.alpha / 256.0)
+		row.modulate.a = band.alpha / 256.0
+		for line in 8:
+			var copy := _detail_wave_labels[index * 8 + line]
+			if copy.text != _detail.text:
+				copy.text = _detail.text
+			copy.visible_characters = _detail.visible_characters
+			copy.size = _detail.size
+			copy.position = Vector2(_detail.position.x + shifts[line],
+				_detail.position.y - band.y - line)
 
 func _update_detail_scroll() -> void:
 	if _detail_scroll == null: return

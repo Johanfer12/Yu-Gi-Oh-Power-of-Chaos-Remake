@@ -6,15 +6,15 @@
 
 **English** | [Español](README.es.md)
 
-[![Download EXE for Windows](https://img.shields.io/badge/Download_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos.exe)
+[![Download EXE for Windows](https://img.shields.io/badge/Download_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos.exe)
 
-[![Download Android APK ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos-Android.apk) [![Download Android APK ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos-Android-ARMv7.apk)
+[![Download Android APK ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos-Android.apk) [![Download Android APK ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos-Android-ARMv7.apk)
 
-**Direct download · Windows · v0.1.0-alpha.54 preview · No ZIP required**
+**Direct download · Windows · v0.1.0-alpha.55 preview · No ZIP required**
 
 **Bring your Power of Chaos games together in one modern Windows launcher.**
 
-**New in alpha.54.** On Android, Menu mode asks you to confirm with **Use** before picking a card, so you can look at it first. Joey's Share the Pain works by touch, and the Tribute animation matches Yugi and Kaiba. [Release notes](RELEASE_NOTES.md)
+**New in alpha.55.** A card that an effect adds to or picks from the hand now flashes as in the original, with Sangan, Witch of the Black Forest or Crush Card Virus. In Joey, Field Spells land and activate in their own zone. [Release notes](RELEASE_NOTES.md)
 
 ## Contents
 
@@ -39,7 +39,11 @@
 - **Joey network duels without DirectPlay.** Modern LAN networking replaces the legacy Windows component. Connections have been tested between PC and PC, and between PC and Android.
 - **Portable.** Keep the EXE and its **`PoC Data`** folder together: your resources, saves and settings travel with them.
 - **Lighter game resources.** Lossless WebP images and OGG audio reduce storage; the tested Yugi library takes about **44% less space** than its uncompressed converted version. Savings vary by game and edition.
+- **Continue a pending duel.** Leave a duel against the CPU, including a tournament match, and pick it up later with **Continue** in the game selector. The launcher shows both players' LP and asks before discarding a saved duel.
+- **Automatic saving.** Duel results, rewards and deck edits save as they happen. Incomplete decks are kept as drafts, so your last playable deck stays available.
+- **Optional Google Drive sync.** Link your account from the cloud button next to Exit to sync your save, decks, saved replays and the duel in progress between PC and Android. Start a duel on one device and continue it on the other. See the [privacy policy](docs/PRIVACY.md).
 - **16:9 decorative side panels.** Widescreen decorations surround the original 4:3 duel area in the supported Yugi, Kaiba and Joey views, each with its own background.
+- **Your own duel backgrounds.** Open **Import more resources → Import duel background** and choose a PNG, JPEG or WebP. It fills the space around the board with a centered crop, without stretching. The same menu restores the original backgrounds.
 - **All three games in one place.** Yugi the Destiny, Kaiba the Revenge and Joey the Passion share one launcher. Import just one to start and add the others whenever you want.
 - **Shared collection, separate decks.** Keep your cards across games with the original compatibility: Yugi uses its own catalog, Kaiba also uses Yugi cards, and Joey uses all three. Each title keeps its active deck.
 - **Choose your pace and display.** Select 30 FPS, 60 FPS or your display refresh rate, choose stretched, original 4:3 or decorative backgrounds, and play at normal or 2× speed.
@@ -52,7 +56,7 @@ Open the **gear** in the launcher to choose how you play:
 
 | Setting | Options |
 |---|---|
-| Aspect | **Stretched** fills the window; **Original, no background** keeps 4:3 with black bars; **Overlay** adds each game's decorative duel background around the original 4:3 area. |
+| Aspect | **Stretched** fills the window; **Original, no background** keeps 4:3 with black bars; **Overlay** adds each game's decorative duel background, or your imported image, around the original 4:3 area. |
 | FPS | **30**, **60**, or **Display**, which follows the current monitor's refresh rate. |
 | Simulation | **Normal** or **2×**. Simulation speed is independent of the FPS limit. |
 | Quick play | Skip character introductions, outros, portrait reactions, spoken lines and scene wipes in **Yugi, Kaiba and Joey**. Music and sound effects remain enabled. |
@@ -73,9 +77,9 @@ Enable it with an internet connection to prepare the local pack. The first downl
 In the Android launcher, open the gear menu and look for **Touch controls**. The app saves your choice.
 
 - **Hold (direct touch).** Tap your card once to see it. Tap it again to use its main available action, such as summoning a monster. To set a card face-down, press and hold it when **Set** is available.
-- **Menu.** Tap your own card to open its list of available actions, even when it has only one. For example, tap a monster in your hand, then choose **Summon** or **Set**. Tap outside the panel to dismiss it. If you have just one legal attacker in the Battle Phase, tap that monster to select it directly.
+- **Menu.** Tap your own card to open its list of available actions, even when it has only one. For example, tap a monster in your hand, then choose **Summon** or **Set**. Tap outside the panel to dismiss it. If you have just one legal attacker in the Battle Phase, tap that monster to select it directly. When the game asks you to pick a card (a Tribute, an effect target, a monster to equip, or Fusion and Ritual materials), the first tap shows it in the detail panel with a **Use** button: tap **Use** to choose it.
 
-In both modes, tap a phase button to choose a phase. Once the game asks for a target or a Tribute, tap the card you want to select. The card list and deck editor support scrolling, and you can drag cards in the deck editor.
+In both modes, tap a phase button to choose a phase. Use the Android Back gesture to leave game options, the duel-mode menu and the deck editor. Once the game asks for a target or a Tribute, tap the card you want to select. The card list and deck editor support scrolling, and you can drag cards in the deck editor.
 
 The first-tap action panel is part of the updated controls. In [alpha.49](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/tag/v0.1.0-alpha.49), a tap in Menu mode can still behave like Hold in duels.
 
@@ -131,7 +135,7 @@ You provide a compatible copy of the game you want to play. The launcher reads i
 
 ## Get started on Windows
 
-1. [Download **`PowerOfChaos.exe`** directly](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos.exe). Development builds are also available in [Actions](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/actions/workflows/build-windows.yml).
+1. [Download **`PowerOfChaos.exe`** directly](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos.exe). Development builds are also available in [Actions](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/actions/workflows/build-windows.yml).
 2. Put the EXE in a folder where you want to keep the launcher and its saves, then open it.
 3. In **ADD YOUR RESOURCES**, move over the game you want to add and choose **ISO** or **Folder**.
 4. Select a compatible disc image or installed game folder, then click **Build** and wait for conversion to finish.

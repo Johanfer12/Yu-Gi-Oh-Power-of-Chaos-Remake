@@ -5,6 +5,7 @@ const BasicEffects = preload("res://scenes/duel/duel_basic_effects.gd")
 const SpecialEffects = preload("res://scenes/duel/duel_special_effects.gd")
 const PortraitEffects = preload("res://scenes/duel/duel_portrait_effects.gd")
 const StartShade = preload("res://scenes/duel/duel_start_shade.gd")
+const KeyedEdge = preload("res://scenes/duel/keyed_edge.gd")
 const ClassicPile = preload("res://scenes/duel/classic_pile.gd")
 ## Presentación determinista: consume eventos, sin escribir memoria ni usar el RNG del duelo.
 ## El dueño avanza este reloj y detiene el motor mientras haya una secuencia activa.
@@ -200,7 +201,7 @@ func packed_position(value: int, duel: Duel) -> Vector2:
 	var loc := (value >> 1) & 15
 	if loc in DuelCardTable.PILES:
 		return pile_object_position(value & 1, loc, (value >> 5) & 511)
-	return DuelGeometry.packed(value, duel)
+	return DuelGeometry.packed(value, duel, game)
 
 func pile_object_position(p: int, loc: int, index: int) -> Vector2:
 	if loc == DuelMem.LOC_BANISH:
@@ -607,7 +608,7 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			var owner := (duel.m.u16(DuelMem.MOVING_CARD) >> 12) & 1
 			var b: int = e.get("to", (14 << 8) | owner)
 			d["from_pos"] = zone(a & 1, (a >> 8) & 255)
-			d["to_pos"] = DuelGeometry.location(b & 1, (b >> 8) & 255)
+			d["to_pos"] = DuelGeometry.location(b & 1, (b >> 8) & 255, 0, 1, game)
 			d["hidden"] = (int(e.get("source_flags", duel.m.u8(DuelMem.zone(a & 1, (a >> 8) & 255) + 6))) & 2) == 0
 			d["src"] = [a & 1, (a >> 8) & 255, 0]
 			d["dst"] = [b & 1, (b >> 8) & 255, -1 if ((b >> 8) & 255) == DuelMem.LOC_HAND else 0]
@@ -703,13 +704,26 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 						# a que vuelva al reposo (411300); 410ca0 la resalta con el bit 5.
 						var bp: int = int(args[0]) & 1
 						var bloc: int = int(args[1]) & 0xff
-						var bz: int = bloc + (int(args[1]) >> 8) if bloc in [0, 5] else bloc
-						if bz > 10 or table.field[bp][bz].is_empty(): return
-						d["mode"] = "card_blink"
-						d["p"] = bp
-						d["zone"] = bz
-						d["frames"] = 16
-						d["center"] = zone(bp, bz)
+						if bloc == DuelMem.LOC_HAND:
+							# 413170 tambien localiza la carta de la mano (indice b >> 8): asi
+							# parpadea la que un efecto anade o elige (issue #36: Sangan,
+							# Witch of the Black Forest, Crush Card Virus).
+							var hi: int = int(args[1]) >> 8
+							if hi >= table.hand[bp].size(): return
+							d["mode"] = "card_blink"
+							d["p"] = bp
+							d["zone"] = hi
+							d["hand"] = true
+							d["frames"] = 16
+							d["center"] = hand(bp, hi, table.hand[bp].size())
+						else:
+							var bz: int = bloc + (int(args[1]) >> 8) if bloc in [0, 5] else bloc
+							if bz > 10 or table.field[bp][bz].is_empty(): return
+							d["mode"] = "card_blink"
+							d["p"] = bp
+							d["zone"] = bz
+							d["frames"] = 16
+							d["center"] = zone(bp, bz)
 					else:
 						# Joey404460: bit16 del argumento compuesto b|c<<16 marca zona vacia.
 						if (int(args[2]) & 1) == 0: return
@@ -1637,6 +1651,7 @@ func _asset(name: String, center: Vector2, scale_factor: float = 1.0, alpha: flo
 	# El ataque de Exodia conserva los texeles de la bola al ampliarla (43c423).
 	if name in ["atk_icon", "atk_icon2"] or (folder == "exodia" and name == "exo_ball"):
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if KeyedEdge.wants(name): KeyedEdge.apply(sprite)
 	sprite.position = center
 	sprite.scale = Vector2.ONE * maxf(0.001, scale_factor)
 	sprite.modulate.a = clampf(alpha, 0, 1)
@@ -2014,6 +2029,9 @@ func _draw_card_blink(e: Dictionary, counter: int) -> void:
 	if counter <= 0 or ((counter >> 5) & 1) == 0: return
 	var p: int = e["p"]
 	var z: int = e["zone"]
+	if e.get("hand", false):
+		_draw_hand_card_blink(p, z)
+		return
 	var obj: Dictionary = table.field[p][z]
 	if obj.is_empty() or int(obj.get("card", -1)) < 0: return
 	var center := zone(p, z)
@@ -2026,6 +2044,22 @@ func _draw_card_blink(e: Dictionary, counter: int) -> void:
 	var owner := int(obj.get("owner", p)) & 1
 	var frame_sprite := _asset("card_waku#s2" if owner != 0 else "card_waku#s", center, 1, 1,
 			PI / 2 if defense else 0.0, "card")
+	if frame_sprite: frame_sprite.z_index = 1
+
+
+## 410ca0 con la carta en la mano: 4081a0(1 + propietario * 2) da card_waku#l (#l2 del rival)
+## y la copia aditiva tiene el tamano de la mano; la del rival va girada como su mano.
+func _draw_hand_card_blink(p: int, i: int) -> void:
+	if i >= table.hand[p].size(): return
+	var obj: Dictionary = table.hand[p][i]
+	if obj.has("moving") or int(obj.get("card", -1)) < 0: return
+	var center := hand(p, i, table.hand[p].size())
+	var copy := _card(int(obj["card"]), center, hand_face_up(p), DuelGeometry.HAND_SIZE, PI if p == 1 else 0.0)
+	if copy:
+		copy.modulate.a = 64.0 / 255.0
+		BasicEffects._additive(copy)
+	var owner := int(obj.get("owner", p)) & 1
+	var frame_sprite := _asset("card_waku#l2" if owner != 0 else "card_waku#l", center, 1, 1, 0.0, "card")
 	if frame_sprite: frame_sprite.z_index = 1
 
 

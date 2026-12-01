@@ -6,15 +6,15 @@
 
 [English](README.md) | **Español**
 
-[![Descargar EXE para Windows](https://img.shields.io/badge/Descargar_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos.exe)
+[![Descargar EXE para Windows](https://img.shields.io/badge/Descargar_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos.exe)
 
-[![Descargar APK Android ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos-Android.apk) [![Descargar APK Android ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos-Android-ARMv7.apk)
+[![Descargar APK Android ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos-Android.apk) [![Descargar APK Android ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos-Android-ARMv7.apk)
 
-**Descarga directa · Windows · Preliminar v0.1.0-alpha.54 · Sin ZIP**
+**Descarga directa · Windows · Preliminar v0.1.0-alpha.55 · Sin ZIP**
 
 **Tus juegos de Power of Chaos reunidos en un launcher moderno para Windows.**
 
-**Novedades de alpha.54.** En Android, el modo Menú pide confirmar con **Usar** antes de elegir una carta, para poder mirarla antes. Comparta el dolor de Joey funciona por toque y la animación de sacrificio coincide con la de Yugi y Kaiba. [Notas de la versión](RELEASE_NOTES.md)
+**Novedades de alpha.55.** La carta que un efecto añade o elige en la mano parpadea como en el original, con Sangan, Witch of the Black Forest o Crush Card Virus. En Joey, las mágicas de campo llegan a su propia casilla y se activan allí. [Notas de la versión](RELEASE_NOTES.md)
 
 ## Contenido
 
@@ -39,7 +39,11 @@
 - **Duelos en red en Joey sin DirectPlay.** La conexión moderna por red local sustituye ese componente antiguo de Windows. Conexión probada entre PC y PC, y entre PC y Android.
 - **Portable.** Lleva juntos el EXE y su carpeta **`PoC Data`**: ahí viajan tus recursos, partidas y ajustes.
 - **Recursos más livianos.** Las imágenes WebP sin pérdida y el audio OGG reducen el espacio ocupado. La biblioteca de Yugi probada ocupa aproximadamente **un 44% menos** que su versión convertida sin comprimir. El ahorro depende del juego y la edición.
+- **Continúa un duelo pendiente.** Deja un duelo contra la CPU, también uno de torneo, y retómalo más tarde con **Continuar** en el selector de juego. El launcher muestra los LP de ambos jugadores y pregunta antes de descartar un duelo guardado.
+- **Guardado automático.** Los resultados de los duelos, las recompensas y los cambios en el mazo se guardan al momento. Los mazos incompletos quedan como borrador y el último mazo jugable sigue disponible.
+- **Sincronización opcional con Google Drive.** Vincula tu cuenta con el botón de la nube junto a Salir para sincronizar tu partida, tus mazos, las repeticiones guardadas y el duelo en curso entre PC y Android. Empieza un duelo en un dispositivo y continúalo en el otro. Consulta la [política de privacidad](docs/PRIVACY.md).
 - **Decoraciones para 16:9.** Los laterales decorados rodean el área de duelo original de 4:3 en las vistas compatibles de Yugi, Kaiba y Joey, cada uno con su propio fondo.
+- **Tus propios fondos de duelo.** Abre **Importar más recursos → Importar fondo de duelo** y elige un PNG, JPEG o WebP. La imagen llena el espacio alrededor del tablero con un recorte centrado, sin deformarse. El mismo menú recupera los fondos originales.
 - **Todo en uno.** Yugi the Destiny, Kaiba the Revenge y Joey the Passion comparten un launcher. Puedes empezar con uno y añadir los demás cuando quieras.
 - **Colección compartida, mazos separados.** Conserva tus cartas entre juegos con las compatibilidades originales: Yugi usa su catálogo, Kaiba también las de Yugi y Joey las de los tres. Cada título mantiene su mazo activo.
 - **Elige el ritmo y la imagen.** Selecciona 30 FPS, 60 FPS o la frecuencia de tu monitor; aspecto estirado, 4:3 original o fondos decorativos; y velocidad normal o 2×.
@@ -52,7 +56,7 @@ Abre el **engranaje** del launcher para elegir cómo jugar:
 
 | Ajuste | Opciones |
 |---|---|
-| Aspecto | **Estirado** ocupa toda la ventana; **Original sin fondo** conserva el 4:3 con bandas negras; **Overlay** añade el fondo decorativo de cada duelo alrededor del área original 4:3. |
+| Aspecto | **Estirado** ocupa toda la ventana; **Original sin fondo** conserva el 4:3 con bandas negras; **Overlay** añade el fondo decorativo de cada duelo, o la imagen que hayas importado, alrededor del área original 4:3. |
 | FPS | **30**, **60** o **Display**, que sigue la frecuencia del monitor actual. |
 | Simulación | **Normal** o **2×**. La velocidad de simulación es independiente del límite de FPS. |
 | Juego rápido | Omite las escenas de entrada y salida, reacciones con retrato, voces y barridos entre escenas en **Yugi, Kaiba y Joey**. Conserva la música y los efectos de sonido. |
@@ -74,9 +78,9 @@ Actívalo con conexión para preparar el paquete local. La primera descarga es d
 Abre el engranaje del launcher de Android y busca **Control táctil**. La aplicación guarda el modo que elijas.
 
 - **Mantener (gestos directos).** Toca tu carta una vez para verla. Tócala de nuevo para ejecutar su acción principal disponible, como invocar un monstruo. Para colocar una carta boca abajo, mantenla pulsada cuando esté disponible la acción **Colocar**.
-- **Menú.** Toca una carta propia para abrir sus acciones disponibles, aunque solo tenga una. Por ejemplo, toca un monstruo en tu mano y elige **Invocar** o **Colocar**. Toca fuera para cerrar el panel. Si solo tienes un atacante legal en la fase de batalla, toca ese monstruo para seleccionarlo directamente.
+- **Menú.** Toca una carta propia para abrir sus acciones disponibles, aunque solo tenga una. Por ejemplo, toca un monstruo en tu mano y elige **Invocar** o **Colocar**. Toca fuera para cerrar el panel. Si solo tienes un atacante legal en la fase de batalla, toca ese monstruo para seleccionarlo directamente. Cuando el juego pida elegir una carta (un sacrificio, el objetivo de un efecto, un monstruo al que equipar o materiales de Fusión y Ritual), el primer toque la muestra en el panel de detalle con un botón **Usar**: toca **Usar** para elegirla.
 
-En ambos modos, toca las fichas para elegir fase. Cuando el juego pida un objetivo o un sacrificio, toca la carta que quieras elegir. Puedes desplazarte por la colección y el editor de mazos, y arrastrar cartas en el editor.
+En ambos modos, toca las fichas para elegir fase. Usa el gesto Atrás de Android para salir de las opciones del juego, del menú de modos de duelo y del editor de mazos. Cuando el juego pida un objetivo o un sacrificio, toca la carta que quieras elegir. Puedes desplazarte por la colección y el editor de mazos, y arrastrar cartas en el editor.
 
 El panel al primer toque forma parte de los controles actualizados. En [alpha.49](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/tag/v0.1.0-alpha.49), un toque en modo Menú todavía puede comportarse igual que en Mantener durante el duelo.
 
@@ -128,7 +132,7 @@ Tú aportas una copia compatible del juego que quieras usar. El launcher lee sus
 
 ## Empezar en Windows
 
-1. [Descarga **`PowerOfChaos.exe`** directamente](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.54/PowerOfChaos.exe). También hay compilaciones de desarrollo en [Actions](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/actions/workflows/build-windows.yml).
+1. [Descarga **`PowerOfChaos.exe`** directamente](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-alpha.55/PowerOfChaos.exe). También hay compilaciones de desarrollo en [Actions](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/actions/workflows/build-windows.yml).
 2. Pon el EXE en una carpeta donde quieras guardar el launcher y tus partidas, y ábrelo.
 3. En **SUBE TUS RECURSOS**, pasa el cursor por el juego que quieras añadir y elige **ISO** o **Carpeta**.
 4. Selecciona una imagen de disco o carpeta instalada compatible, pulsa **Compilar** y espera a que termine.

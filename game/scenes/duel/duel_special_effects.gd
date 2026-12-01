@@ -90,7 +90,7 @@ static func normalize(event: Dictionary, duel) -> Dictionary:
 	if mode in ["coin", "dice"] and not args.is_empty():
 		# 406ff0/4070c0/406f30 empaquetan loc<<1|p, con índice cero.
 		var loc := int(args[2] if mode == "coin" else args[1]) & 15
-		result["source_pos"] = Geometry.location(p, loc, 0, duel.m.u8(DuelMem.pl(p) + 2))
+		result["source_pos"] = Geometry.location(p, loc, 0, duel.m.u8(DuelMem.pl(p) + 2), str(result.get("game", "")))
 	elif mode == "destiny_board":
 		var sources: Array = []
 		for id in BOARD_CARDS:
