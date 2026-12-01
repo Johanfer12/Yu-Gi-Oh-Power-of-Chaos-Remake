@@ -6,6 +6,10 @@ extends JoeyPortT
 const _JU_ACTION := 0xa55080
 const _JU_FLAGS := 0xa5508e
 
+## Solo para la interfaz (no es memoria del original): el tick actual pidió elegir una carta
+## del tablero con 5aa440. El adaptador lo pone a false antes de cada tick.
+var board_pick_polled := false
+
 
 func _ju_next() -> void:
 	var v := m.u16(_JU_FLAGS)
@@ -77,6 +81,7 @@ func f5aa180(p: int, kind: int, z: int, mask: int) -> int:
 
 
 func f5aa440(mask: int) -> int:
+	board_pick_polled = true
 	if f5beed0():
 		return f5aa180(m.u32(0xa55044), _s32(m.u32(0xa55048)), _s32(m.u32(0xa5504c)), mask)
 	return 0

@@ -89,6 +89,8 @@ var _hand_positions: Dictionary = {}
 ## Índices de cartas por hueco: la compactación del núcleo no cambia su posición visual.
 var _hand_cards := [[], []]
 var _hand_clock := 0.0
+var _classic_hand_steps := 0  # pasos de suavizado de la mano pendientes del fotograma (D49)
+var _hand_flush_queued := false
 ## Las manos se recolocan 3/4 por tick: se dibujan mezcladas entre ticks (clave p * 256 + i).
 var _hand_blend := NativeBlend.new()
 var _hand_sprites: Array = []   # [clave, Sprite2D, posicion del tick]
@@ -166,6 +168,12 @@ func _advance_visual(delta: float) -> bool:
 	var had_overlays: bool = not _visual.overlays.is_empty()
 	var previous_tick: int = _visual.visual_tick
 	_visual.advance(delta)
+	if _classic_hand_steps > 0 and not _hand_flush_queued:
+		# Yu4378a0/Ka437e50: el motor despacha el robo y después se actualizan todos los objetos
+		# del tick. Aquí el motor corre después de la presentación y la carta entra en la mano
+		# al encolarse; el paso de la mano espera al final del fotograma, antes del dibujo (D49).
+		_hand_flush_queued = true
+		_flush_hand_steps.call_deferred()
 	var native_advanced: bool = _visual.visual_tick != previous_tick
 	if _blocked_zones != null and native_advanced: _blocked_zones.refresh(_duel, _visual.visual_tick)
 	var table_changed: bool = _visual.table.revision != _table_revision
@@ -537,16 +545,35 @@ func _advance_hands(delta: float) -> bool:
 				_hover_card = hover
 				changed = true
 		_hand_blend.tick()
-		for p in 2:
-			var count: int = _hand_cards[p].size()
-			for i in count:
-				var key := p * 256 + i
-				var raised: bool = _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == 11 and _hover_card.get("i", -1) == i
-				var target := DuelGeometry.hand(p, i, count, raised)
-				var previous: Vector2 = _hand_positions.get(key, target)
-				var next := target + Vector2(int((previous.x - target.x) * 3) / 4, int((previous.y - target.y) * 3) / 4)
-				changed = changed or previous != next
-				_hand_positions[key] = next
+		# Yugi y Kaiba suavizan la mano después de avanzar la presentación (_advance_visual).
+		if game in ["yugi", "kaiba"] and _visual != null: _classic_hand_steps += 1
+		else: changed = _smooth_hands() or changed
+	return changed
+
+
+func _flush_hand_steps(redraw := true) -> void:
+	_hand_flush_queued = false
+	if _duel == null or _classic_hand_steps == 0: return
+	var changed := _sync_hand_layout()
+	for step in _classic_hand_steps:
+		changed = _smooth_hands() or changed
+	_classic_hand_steps = 0
+	if changed and redraw: _redraw()
+
+
+## 441fa0: cada carta de la mano recorre 1/4 de lo que le falta hasta su sitio.
+func _smooth_hands() -> bool:
+	var changed := false
+	for p in 2:
+		var count: int = _hand_cards[p].size()
+		for i in count:
+			var key := p * 256 + i
+			var raised: bool = _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == 11 and _hover_card.get("i", -1) == i
+			var target := DuelGeometry.hand(p, i, count, raised)
+			var previous: Vector2 = _hand_positions.get(key, target)
+			var next := target + Vector2(int((previous.x - target.x) * 3) / 4, int((previous.y - target.y) * 3) / 4)
+			changed = changed or previous != next
+			_hand_positions[key] = next
 	return changed
 
 ##Jo44dbc0/Ka437e50/Yu4378a0: cuatro consultas inmoviles; el reparto no selecciona.

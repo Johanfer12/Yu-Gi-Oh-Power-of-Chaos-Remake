@@ -1189,9 +1189,11 @@ func advance(delta: float) -> void:
 			_start_banner_shade = false
 			_start_banner_last_draw = true
 		if active.get("mode", "") == "sacrifice_release":
-			# Yugi464ae0 y Kaiba466ce0 liberan la espera en 0xf8. El efecto sigue dibujándose hasta 0x180.
+			# Yugi464ae0, Kaiba466ce0 y Joey487040 liberan la espera en 0xf8: la carta sale al
+			# cementerio y el brillo sigue girando solo hasta 0x180. Joey esperaba al final del
+			# efecto y la carta reaparecía derecha bajo el giro.
 			var mark: Dictionary = _sacrifice.get(active["key"], {})
-			if mark.is_empty() or (game in ["yugi", "kaiba"] and int(mark["counter"]) >= 0xf8):
+			if mark.is_empty() or int(mark["counter"]) >= 0xf8:
 				active["frames"] = frame
 		_tick_chains()
 		if active.get("mode", "") == "chain_wait" and not _chains_busy():

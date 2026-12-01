@@ -437,6 +437,7 @@ func frame() -> bool:
 	engine.events.clear()
 	_native_event_pos = 0
 	_dispatch_mail()
+	engine.board_pick_polled = false
 	_done = engine.f5bc700() != 0
 	# 43d670 usa la marca de reconocimiento del objeto de la mesa, no el
 	# estado físico del botón (se borra al cargar la entrada del tick siguiente).
@@ -515,6 +516,11 @@ func synchronize_view() -> void:
 		m.set_u16(0xa13404, engine.m.u16(0xa57802))
 		m.set_u32(0xa13408, (native_action & 3) | (((native_action >> 3) & 15) << 2))
 		m.set_u16(0xa1340a, engine.m.u16(0xa57806))
+		# Equivalente de 0xa1340c >= 2 en Yugi: el motor espera que se elija una carta del
+		# tablero (tributo de Comparta el dolor, objetivos). El toque la elige en vez de abrir
+		# el menú de acciones, que tendría las de la carta activada. 0xa57808 no sirve: Joey
+		# lo deja en 2 tras invocar hasta que el puntero señala otra carta.
+		m.set_u8(0xa1340c, 2 if engine.board_pick_polled else 0)
 		m.set_u8(0xa1340d, engine.m.u8(0xa57809))
 		m.set_u8(0xa1340f, engine.m.u8(0xa5780b) ^ local_native_player)
 		for action_i in 12:

@@ -37,6 +37,8 @@ var _scroll_amount := 0.0
 const HOLD_SECONDS := 0.5
 const ATTACK_ACTION_MASK := 1 << 2
 const CANCEL_ATTACK_ACTION := 13
+## Elegir la carta señalada cuando el juego pide una (tributo, objetivo, materiales).
+const USE_ACTION := 14
 const JOEY_VIEW_PILE_ACTION := 1 << 12
 const JOEY_PILE_TIMEOUT_MS := 2500
 const MENU_TEXT := {
@@ -46,6 +48,9 @@ const MENU_TEXT := {
 	"g": ["Aktionen", "Beschwören", "Aufdecken", "Angreifen", "Aktivieren", "Setzen", "In Verteidigung", "In Angriff", "Ziehen", "Aufgeben", "Fusion", "Spezial in Angriff", "Spezial in Verteidigung"],
 	"i": ["Azioni", "Evoca", "Scopri", "Attacca", "Attiva", "Posiziona", "Passa in Difesa", "Passa in Attacco", "Pesca", "Arrenditi", "Fusione", "Speciale in Attacco", "Speciale in Difesa"],
 	"j": ["アクション", "召喚", "反転", "攻撃", "発動", "セット", "守備表示に変更", "攻撃表示に変更", "ドロー", "降参", "融合", "攻撃表示で特殊召喚", "守備表示で特殊召喚"],
+}
+const USE_TEXT := {
+	"s": "Usar", "e": "Use", "f": "Utiliser", "g": "Verwenden", "i": "Usa", "j": "使用",
 }
 const CANCEL_ATTACK_TEXT := {
 	"s": "Cancelar ataque", "e": "Cancel Attack", "f": "Annuler l’attaque",
@@ -199,6 +204,16 @@ func _input(event: InputEvent) -> void:
 		if _menu.visible:
 			_choose(event.position)
 			return
+		if _card_pick_at(event.position):
+			# Modo Menú: el toque muestra la carta en el panel y ofrece Usar; tocar fuera no elige.
+			_actions.assign([USE_ACTION])
+			_touch_card = ""
+			_selected_card = ""
+			_target = event.position
+			_start = _target
+			_move_mouse(_target)
+			_show_at(_target)
+			return
 		_actions.clear()
 		_attack_cancel_touch = _can_cancel_attack_at(event.position)
 		_touch_card = "" if _attack_cancel_touch else _card_identity(event.position)
@@ -340,7 +355,9 @@ func _show_at(point: Vector2) -> void:
 			button.remove_theme_constant_override("outline_size")
 		if i < _actions.size():
 			var action := _actions[i]
-			button.text = CANCEL_ATTACK_TEXT.get(Assets.lang, CANCEL_ATTACK_TEXT["e"]) if action == CANCEL_ATTACK_ACTION else labels[action]
+			if action == CANCEL_ATTACK_ACTION: button.text = CANCEL_ATTACK_TEXT.get(Assets.lang, CANCEL_ATTACK_TEXT["e"])
+			elif action == USE_ACTION: button.text = USE_TEXT.get(Assets.lang, USE_TEXT["e"])
+			else: button.text = labels[action]
 		else:
 			button.text = "Clic" if i == 0 else "Clic derecho"
 		if _actions.is_empty() and Game._screen.get_script().resource_path.ends_with("deck_editor.gd"):
@@ -393,6 +410,9 @@ func _execute_action(action: int, point: Vector2) -> void:
 	if action == CANCEL_ATTACK_ACTION:
 		if _can_cancel_attack_at(point):
 			_dispatch_click(MOUSE_BUTTON_RIGHT, point)
+		return
+	if action == USE_ACTION:
+		_dispatch_click(MOUSE_BUTTON_LEFT, point)
 		return
 	var generation := _generation
 	_dispatching = true
@@ -617,6 +637,23 @@ func _finish_card_tap(point: Vector2) -> void:
 		_execute_action.call_deferred(1 if _actions.has(1) else _actions[0], point)
 	else: _dispatch_click.call_deferred(MOUSE_BUTTON_LEFT, point)
 
+
+
+## Modo Menú y el juego pide elegir una carta del tablero o de la mano: tributos, objetivos de
+## una acción ya elegida (_target_selection) o las ventanas de descarte/materiales (tipos 8/9).
+func _card_pick_at(point: Vector2) -> bool:
+	if _mode() != "menu" or not PlatformInput._normal_duel_active(): return false
+	var scene: Node = Game._screen
+	if scene._duel == null or not scene._duel.list_open.is_empty(): return false
+	var dialog: Dictionary = scene._duel.dialog_open
+	if dialog.is_empty():
+		if not _target_selection(scene) or not scene._waiting_for_player() or scene._visual.busy(): return false
+		# El objetivo del ataque se elige con un toque; mantener o retocar el atacante lo cancela.
+		if int(scene._visual._battle.get("state", 0)) == 3: return false
+	elif int(dialog.get("type", -1)) not in [8, 9] or not is_instance_valid(scene._dialog_box) or scene._dialog_box._t != 0:
+		return false
+	var hit: Dictionary = scene._hit_card(_scene_point(point))
+	return not hit.is_empty() and int(hit.get("loc", 99)) < 12
 
 
 func _material_selection(scene: Node) -> bool:

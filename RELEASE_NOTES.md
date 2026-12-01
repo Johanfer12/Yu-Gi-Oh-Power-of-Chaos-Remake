@@ -4,6 +4,13 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.54
+
+- **Android: confirm before using a card.** In Menu mode, when the game asks you to pick a card (a Tribute, an effect target, a monster to equip, or Fusion and Ritual materials), the first tap shows the card in the detail panel with a **Use** button. Tap **Use** to choose it, or tap elsewhere to look at another card. Hold mode still picks with one tap, and attack targets are still chosen with one tap.
+- **Joey: Share the Pain on Android.** After pressing OK on "Select a monster as Tribute", tapping your monster now offers it. Before, the tap opened the spell's actions and asked for the Tribute again.
+- **Joey: Tribute animation.** The tributed monster leaves the field when the glow starts spinning, as in Yugi and Kaiba, instead of reappearing under the spinning glow.
+- **Yugi and Kaiba.** The hand makes room for a drawn card on the same frame as the original.
+
 ## v0.1.0-alpha.53
 
 - **Google Drive: continue a duel on another device.** With Drive linked, the duel in progress (including a tournament match) and your saved replays now sync between PC and Android. Open the game selector on the other device and choose **Continue**. A duel that ends or is discarded on one device disappears from the other. The [privacy policy](docs/PRIVACY.md) lists the new files.
