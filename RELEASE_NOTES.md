@@ -4,6 +4,12 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.56
+
+- **Android: cancel trap and chain selection.** After tapping **Yes** on an activation or chain prompt, a **Cancel** button now appears at the top right so you can return to the Yes/No prompt if you change your mind. You can also tap empty space in Menu mode (or hold empty space in Hold mode) to cancel, and tapping your set card on the opponent's turn now opens the **Activate** menu consistently (issue #38).
+- **Graveyard pile alignment.** Fixed the graveyard stack shifting or resizing when activating effects from the Graveyard or returning cards from it to the field.
+- **Joey and Yugi duel visuals.** Aligned Joey's Exodia sweep, summons from the deck, and Swords of Revealing Light shading with the original, and improved spell activation timing and fades in Yugi.
+
 ## v0.1.0-alpha.55
 
 - **Cards added to the hand flash.** When an effect adds a card to the hand or picks one from it, such as Sangan, Witch of the Black Forest or Crush Card Virus, the card flashes with a highlighted frame as in the original. This works in Yugi and Kaiba, for both your hand and your opponent's (issue #36).

@@ -332,8 +332,8 @@ func _step() -> void:
 				if not _board.active and _banner >= 0x100:
 					_board.queue_free()
 					_board = null
-					if game == "kaiba" and _outcome == 0:
-						# 4359d0: si el match sigue, abre el Side al terminar el tablero.
+					if game in ["yugi", "kaiba"] and _outcome == 0:
+						# Y43588b/Ka4359d0: si el match sigue, abre el Side con el barrido 2a al terminar el tablero.
 						_state = 8
 						finished.emit()
 					else:
@@ -369,8 +369,8 @@ func _step() -> void:
 		7:
 			for label in _names:
 				label.visible = false
-			# 4359d0/447000: Game.goto usa el último fotograma para el barrido 2a.
-			var uses_scene_wipe := game in ["kaiba", "joey"]
+			# Y43588b/Ka4359d0/Jo447000: Game.goto usa el último fotograma para el barrido 2a.
+			var uses_scene_wipe := game in ["yugi", "kaiba", "joey"]
 			if not uses_scene_wipe:
 				_fade += 0x10
 			if uses_scene_wipe or _fade >= 0x100:

@@ -148,6 +148,15 @@ func import_system_dat(system_dat: String, keep_deck_header := false) -> bool:
 		by_index[int(card["index"])] = int(card["internal_id"])
 	var head := SystemDat.header(raw)
 	var decks := {} if system_dat.begins_with("content://") else SystemDat.find_decks(system_dat)
+	var extra_deck := Paths.cmdline_value("import-deck")
+	if extra_deck != "":
+		var deck_game := Paths.cmdline_value("start")
+		var sep := extra_deck.find("=")
+		if sep > 0 and extra_deck.substr(0, sep) in GAMES:
+			deck_game = extra_deck.substr(0, sep)
+			extra_deck = extra_deck.substr(sep + 1)
+		if deck_game in GAMES and FileAccess.file_exists(extra_deck):
+			decks[deck_game] = extra_deck
 	var startup := _startup_decks(block, head, decks)
 	block = startup["block"]
 	var fresh := _new_game()

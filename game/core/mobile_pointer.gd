@@ -2,6 +2,10 @@ extends CanvasLayer
 ## Manejo exclusivo de movil: menu de clics o toque corto/pulsacion larga.
 var _menu: Panel = preload("res://core/mobile_duel_menu_frame.gd").new()
 var _menu_committing := false
+var _cancel_panel: Panel = preload("res://core/mobile_duel_menu_frame.gd").new()
+var _cancel_button := Button.new()
+var _cancel_variant := ""
+var _cancel_committing := false
 var _left := Button.new()
 var _right := Button.new()
 var _target := Vector2.ZERO
@@ -12,6 +16,7 @@ var _dispatching := false
 var _hold_time := 0.0
 var _holding := false
 var _attack_cancel_touch := false
+var _chain_cancel_touch := false
 var _start := Vector2.ZERO
 var _generation := 0
 var _pile_request := 0
@@ -39,6 +44,8 @@ const ATTACK_ACTION_MASK := 1 << 2
 const CANCEL_ATTACK_ACTION := 13
 ## Elegir la carta señalada cuando el juego pide una (tributo, objetivo, materiales).
 const USE_ACTION := 14
+## Volver al cuadro Si/No tras elegir activar trampa, magia rapida o cadena.
+const CANCEL_CHAIN_ACTION := 15
 const JOEY_VIEW_PILE_ACTION := 1 << 12
 const JOEY_PILE_TIMEOUT_MS := 2500
 const MENU_TEXT := {
@@ -56,9 +63,16 @@ const CANCEL_ATTACK_TEXT := {
 	"s": "Cancelar ataque", "e": "Cancel Attack", "f": "Annuler l’attaque",
 	"g": "Angriff abbrechen", "i": "Annulla attacco", "j": "攻撃をキャンセル",
 }
+const CANCEL_TEXT := {
+	"s": "Cancelar", "e": "Cancel", "f": "Annuler",
+	"g": "Abbrechen", "i": "Annulla", "j": "キャンセル",
+}
 
 func _scene_point(point: Vector2) -> Vector2:
 	return Game._screen.get_viewport().get_screen_transform().affine_inverse() * _physical(point)
+
+func _viewport_point(scene_point: Vector2) -> Vector2:
+	return get_tree().root.get_final_transform().affine_inverse() * (Game._screen.get_viewport().get_screen_transform() * scene_point)
 
 func _has_right_action(point: Vector2) -> bool:
 	var scene: Node = Game._screen
@@ -66,7 +80,7 @@ func _has_right_action(point: Vector2) -> bool:
 	var script_path: String = scene.get_script().resource_path
 	var local := _scene_point(point)
 	if PlatformInput._normal_duel_active():
-		if scene._duel == null or _target_selection(scene) or not scene._waiting_for_player() or scene._visual.busy(): return false
+		if scene._duel == null or _target_selection(scene) or (not scene._waiting_for_player() and not _can_cancel_chain(scene)) or scene._visual.busy(): return false
 		# Los botones Si/No y las fases se eligen directamente. El derecho alterna acciones de cartas.
 		if not scene._duel.dialog_open.is_empty() or not scene._duel.list_open.is_empty(): return false
 		var hit: Dictionary = scene._hit_card(local)
@@ -80,6 +94,7 @@ func _mode() -> String:
 
 func _process(delta: float) -> void:
 	_update_tribute_hint()
+	_update_cancel_button()
 	if not _holding or _pressed_button != MOUSE_BUTTON_NONE or _scrolling or (_scroll_kind != "" and _scroll_kind != "bag"): return
 	if _touch_card == "pile": return
 	if _touch_card == "" and _deck_touch and _mode() == "menu": return
@@ -89,6 +104,9 @@ func _process(delta: float) -> void:
 		_holding = false
 		if _attack_cancel_touch:
 			if _can_cancel_attack_at(_target):
+				_dispatch_click.call_deferred(MOUSE_BUTTON_RIGHT, _target)
+		elif _chain_cancel_touch:
+			if _can_cancel_chain_at(_target):
 				_dispatch_click.call_deferred(MOUSE_BUTTON_RIGHT, _target)
 		elif _touch_card.begins_with("duel:") and _actions.has(5) and (_mode() == "hold" or _selected_card == _touch_card):
 			_execute_action.call_deferred(5, _target)
@@ -128,6 +146,18 @@ func _ready() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_menu.add_child(button)
+	_cancel_panel.size = Vector2(164, 92)
+	_cancel_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cancel_panel.visible = false
+	add_child(_cancel_panel)
+	_cancel_button.focus_mode = Control.FOCUS_NONE
+	_cancel_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cancel_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_cancel_button.add_theme_font_size_override("font_size", 14)
+	_cancel_button.add_theme_color_override("font_color", Color.WHITE)
+	_cancel_button.add_theme_color_override("font_outline_color", Color("#141213"))
+	_cancel_button.add_theme_constant_override("outline_size", 4)
+	_cancel_panel.add_child(_cancel_button)
 
 func _exit_tree() -> void:
 	Input.emulate_mouse_from_touch = _previous_emulation
@@ -135,7 +165,10 @@ func _exit_tree() -> void:
 
 func cancel() -> void:
 	_menu_committing = false
+	_cancel_committing = false
 	_menu.hide()
+	_cancel_panel.highlight(null)
+	_cancel_panel.hide()
 	_tribute_hint.hide()
 	_tribute_sprite.hide()
 	_selected_card = ""
@@ -145,6 +178,7 @@ func cancel() -> void:
 	_finger = -1
 	_holding = false
 	_attack_cancel_touch = false
+	_chain_cancel_touch = false
 	_preparing = false
 	_drag_starting = false
 	_generation += 1
@@ -159,7 +193,7 @@ func _input(event: InputEvent) -> void:
 			if _scroll_drag(_target): return
 			if _drag_starting: return
 			if _pressed_button == MOUSE_BUTTON_NONE and _target.distance_to(_start) > 12:
-				if _attack_cancel_touch: _holding = false
+				if _attack_cancel_touch or _chain_cancel_touch: _holding = false
 				else: _begin_drag(_start)
 				return
 			_move_mouse(_target)
@@ -192,6 +226,10 @@ func _input(event: InputEvent) -> void:
 							if _mode() == "menu" and _can_cancel_attack_at(_target):
 								_actions.assign([CANCEL_ATTACK_ACTION])
 								_show_at(_target)
+						elif _chain_cancel_touch:
+							if _mode() == "menu" and _can_cancel_chain_at(_target):
+								_actions.assign([CANCEL_CHAIN_ACTION])
+								_show_at(_target)
 						elif _touch_card == "pile": _dispatch_click.call_deferred(MOUSE_BUTTON_LEFT, _start, _pile_request)
 						elif _touch_card != "": _finish_card_tap(_target)
 						elif _deck_touch and _mode() == "menu": _show_at(_target)
@@ -201,6 +239,9 @@ func _input(event: InputEvent) -> void:
 		if _dispatching or _preparing or (_finger != -1 and _finger != event.index): return
 		_pile_request += 1
 		_finger = event.index
+		if _cancel_panel.visible and _cancel_panel.get_global_rect().has_point(event.position):
+			_trigger_cancel_chain()
+			return
 		if _menu.visible:
 			_choose(event.position)
 			return
@@ -216,10 +257,11 @@ func _input(event: InputEvent) -> void:
 			return
 		_actions.clear()
 		_attack_cancel_touch = _can_cancel_attack_at(event.position)
-		_touch_card = "" if _attack_cancel_touch else _card_identity(event.position)
+		_chain_cancel_touch = not _attack_cancel_touch and _can_cancel_chain_at(event.position)
+		_touch_card = "" if _attack_cancel_touch or _chain_cancel_touch else _card_identity(event.position)
 		if _touch_card in ["", "pile"]: _selected_card = ""
 		_deck_touch = Game._screen.get_script().resource_path.ends_with("deck_editor.gd") and Game._screen._modal == null and not Game._screen._hit_at(_scene_point(event.position)).is_empty()
-		_right_available = not _attack_cancel_touch and _has_right_action(event.position)
+		_right_available = not _attack_cancel_touch and not _chain_cancel_touch and _has_right_action(event.position)
 		_target = event.position
 		_start = _target
 		_hold_time = 0.0
@@ -237,9 +279,13 @@ func _input(event: InputEvent) -> void:
 			_prepare_card(_target)
 			return
 		_begin_touch(_target)
-	elif event is InputEventMouseButton and _menu.visible:
+	elif event is InputEventMouseButton and (_menu.visible or (_cancel_panel.visible and _cancel_panel.get_global_rect().has_point(event.position))):
 		get_viewport().set_input_as_handled()
-		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT: _choose(event.position)
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if _cancel_panel.visible and _cancel_panel.get_global_rect().has_point(event.position):
+				_trigger_cancel_chain()
+			else:
+				_choose(event.position)
 
 func _prepare_card(point: Vector2) -> void:
 	_preparing = true
@@ -270,7 +316,7 @@ func _prepare_card(point: Vector2) -> void:
 	_begin_touch(point)
 
 func _begin_touch(point: Vector2) -> void:
-	if _attack_cancel_touch:
+	if _attack_cancel_touch or _chain_cancel_touch:
 		_holding = true
 	elif _touch_card != "":
 		_holding = true
@@ -356,6 +402,7 @@ func _show_at(point: Vector2) -> void:
 		if i < _actions.size():
 			var action := _actions[i]
 			if action == CANCEL_ATTACK_ACTION: button.text = CANCEL_ATTACK_TEXT.get(Assets.lang, CANCEL_ATTACK_TEXT["e"])
+			elif action == CANCEL_CHAIN_ACTION: button.text = CANCEL_TEXT.get(Assets.lang, CANCEL_TEXT["e"])
 			elif action == USE_ACTION: button.text = USE_TEXT.get(Assets.lang, USE_TEXT["e"])
 			else: button.text = labels[action]
 		else:
@@ -409,6 +456,10 @@ func _execute_action(action: int, point: Vector2) -> void:
 	_selected_card = ""
 	if action == CANCEL_ATTACK_ACTION:
 		if _can_cancel_attack_at(point):
+			_dispatch_click(MOUSE_BUTTON_RIGHT, point)
+		return
+	if action == CANCEL_CHAIN_ACTION:
+		if _can_cancel_chain_at(point):
 			_dispatch_click(MOUSE_BUTTON_RIGHT, point)
 		return
 	if action == USE_ACTION:
@@ -680,6 +731,52 @@ func _can_cancel_attack_at(point: Vector2) -> bool:
 	if battle.state != 3 or battle.p != 0: return false
 	var hit: Dictionary = scene._hit_card(_scene_point(point))
 	return not hit.is_empty() and hit.p == 0 and hit.loc == 0 and hit.i == battle.zone
+
+
+func _can_cancel_chain(scene: Node) -> bool:
+	return is_instance_valid(scene) and PlatformInput._normal_duel_active() and scene._duel != null \
+		and not scene._finished and not scene._visual.busy() and scene._dialog_box == null \
+		and scene._duel.chain_prompt_selecting()
+
+
+func _can_cancel_chain_at(point: Vector2) -> bool:
+	var scene: Node = Game._screen
+	return _can_cancel_chain(scene) and scene._hit_card(_scene_point(point)).is_empty()
+
+
+func _trigger_cancel_chain() -> void:
+	if _cancel_committing or _menu_committing: return
+	_menu.hide()
+	var generation := _generation
+	_cancel_committing = true
+	_cancel_panel.highlight(_cancel_button)
+	await get_tree().create_timer(0.075, true, false, true).timeout
+	if generation != _generation: return
+	_cancel_committing = false
+	_cancel_panel.highlight(null)
+	_cancel_panel.hide()
+	if _can_cancel_chain(Game._screen):
+		_dispatch_click.call_deferred(MOUSE_BUTTON_RIGHT, _viewport_point(Vector2(4, 4)))
+
+
+func _update_cancel_button() -> void:
+	var scene: Node = Game._screen
+	if not _can_cancel_chain(scene):
+		if not _cancel_committing:
+			_cancel_panel.highlight(null)
+			_cancel_panel.hide()
+		return
+	if _cancel_variant != scene.game:
+		_cancel_variant = scene.game
+		_cancel_panel.configure(_cancel_variant)
+	var pad := 17 if scene.game == "yugi" else 14
+	_cancel_panel.size = Vector2(164, 92)
+	_cancel_button.position = Vector2(pad, 21)
+	_cancel_button.size = Vector2(_cancel_panel.size.x - 2 * pad, 50)
+	_cancel_button.text = CANCEL_TEXT.get(Assets.lang, CANCEL_TEXT["e"])
+	var bounds := get_viewport().get_visible_rect()
+	_cancel_panel.position = Vector2(bounds.end.x - _cancel_panel.size.x - 10, bounds.position.y + 8)
+	_cancel_panel.show()
 
 func _update_tribute_hint() -> void:
 	_tribute_hint.hide()

@@ -39,7 +39,15 @@ func reindex() -> void:
 	_textures.clear()
 	_layouts.clear()
 	_missing.clear()
-	if DirAccess.dir_exists_absolute(Paths.data_dir):
+	var index_file := Paths.cmdline_value("asset-index")
+	if index_file != "" and FileAccess.file_exists(index_file):
+		var cached: Variant = JSON.parse_string(FileAccess.get_file_as_string(index_file))
+		if cached is Dictionary:
+			var root_a := str(cached.get("root", "")).replace("\\", "/").rstrip("/")
+			var root_b := Paths.data_dir.replace("\\", "/").rstrip("/")
+			if root_a == root_b and cached.get("files") is Dictionary:
+				_index = cached["files"]
+	if _index.is_empty() and DirAccess.dir_exists_absolute(Paths.data_dir):
 		_scan(Paths.data_dir, "")
 	_voice_packs.clear()
 	var voices: Variant = read_json("voice_manifest.json")

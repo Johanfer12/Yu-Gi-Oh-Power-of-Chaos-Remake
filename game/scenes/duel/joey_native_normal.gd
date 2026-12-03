@@ -77,7 +77,7 @@ func _prepare_duel_decks(_decks: Array[Dictionary]) -> Array[Dictionary]:
 		return _decks
 	if Game.joey_demo:
 		# El lado 0 lleva el mazo FUL que eligio el titulo, no el mazo del jugador.
-		var demo: Variant = Assets.read_json(Game.joey_demo_deck)
+		var demo: Variant = _read_deck_json(Game.joey_demo_deck)
 		if demo is Dictionary:
 			_decks[0] = {"main": PackedInt32Array(demo.get("main", [])), "side": PackedInt32Array(demo.get("side", [])),
 					"fusion": PackedInt32Array(demo.get("fusion", []))}

@@ -233,6 +233,13 @@ static func timings(event: Dictionary) -> int:
 static func render(owner: Node2D, event: Dictionary, frame: int) -> bool:
 	match event.get("mode", ""):
 		"joey_hand_shuffle", "joey_field_shuffle": _joey_shuffle(owner, event, frame)
+		"joey_exodia_piece":
+			# 4538d0/4538f0: counter += 8, vertical motion of counter/4 and alpha 255-counter.
+			var p := int(event.p)
+			var center: Vector2 = event.center
+			center.y += 0.5 + (2 * frame if p == 1 else -2 * frame)
+			var piece := _card(owner, event, center, Geometry.HAND_SIZE, 255 - frame * 8, p * 256, event.face)
+			if piece != null: piece.set_meta("blend_key", ["exodia-piece", p, event.slot])
 		"pile_top":
 			# 43c730 -> 43c870 state7: +32 per tick, commit at256.
 			# 43c980 slides the selected card out and back; draw order flips at128.

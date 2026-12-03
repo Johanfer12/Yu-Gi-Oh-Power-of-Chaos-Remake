@@ -131,6 +131,12 @@ func _show_resume_error() -> void:
 	dialog.popup_centered.call_deferred(Vector2i(480, 120))
 
 
+func _read_deck_json(path: String) -> Variant:
+	if path.is_absolute_path() and FileAccess.file_exists(path):
+		return JSON.parse_string(FileAccess.get_file_as_string(path))
+	return Assets.read_json(path)
+
+
 func _start_duel() -> bool:
 	# Deck.ydc y file/deck_y/k/j.txt convertidos por pocx; Joey no trae demos.ydr.
 	var decks: Array[Dictionary] = []
@@ -143,7 +149,7 @@ func _start_duel() -> bool:
 			return false
 		decks.append({"main": PackedInt32Array(original.get("main", [])), "side": PackedInt32Array(original.get("side", [])), "fusion": PackedInt32Array(original.get("fusion", []))})
 	# Mazo de Yugi elegido por 0x437c60 al entrar desde el menu (cpu*.ydc convertido a json).
-	var rival: Variant = Assets.read_json(Game.rival_deck) if Game.rival_deck != "" and Paths.cmdline_value("scenario") == "" else null
+	var rival: Variant = _read_deck_json(Game.rival_deck) if Game.rival_deck != "" and Paths.cmdline_value("scenario") == "" else null
 	if rival is Dictionary:
 		decks[1] = {"main": PackedInt32Array(rival.get("main", [])), "side": PackedInt32Array(rival.get("side", [])),
 				"fusion": PackedInt32Array(rival.get("fusion", []))}

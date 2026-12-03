@@ -613,6 +613,8 @@ func f405950() -> int:
 				present("hand_set", {"p": p, "card": cmd_a(), "zone": field_zone, "flags": 0, "monster": false})
 			elif bit8 != 0 and cmd_c() == 0 and game_mode != 6:
 				present("reaction_flip", {"p": p, "card": f401a70(index)})
+				if rules_game == "yugi" and game_mode == 5 and p == 0 and ctype(index) == 0x16:
+					present("spell_reaction_voice_wait")
 			next_step()
 		3:
 			if not anim_busy():

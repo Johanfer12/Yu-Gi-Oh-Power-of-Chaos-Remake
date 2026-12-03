@@ -375,6 +375,16 @@ func dispatch() -> void:
 	finish()
 
 
+## Seleccion de carta de trampa/magia rapida/cadena tras responder Si (569c30, 53bd50, 56a460).
+func chain_prompt_selecting() -> bool:
+	return dialog_open.is_empty() and list_open.is_empty() and (
+		m.u8(0xa16091) == 10 or m.u8(0xa16090) == 10 or (
+			(m.u32(0xa15a44) & 0x8000) != 0 and (m.u32(0xa15a44) & 0x400) == 0
+			and (m.u16(0xa16092) >> 9) == 2
+		)
+	)
+
+
 ## El motor necesita que el jugador humano decida algo que en el original se lee de la
 ## interfaz (cursor, menu de la carta, botones, lista de seleccion). `kind` describe la
 ## decision y `data` las opciones. Mientras no haya respuesta devuelve -1 y la rutina debe

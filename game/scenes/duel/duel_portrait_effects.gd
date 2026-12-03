@@ -599,9 +599,10 @@ static func _gofu(d: Dictionary, duel: Duel) -> Dictionary:
 	var random := visual_rand(duel) & 1
 	var first := "yugi/voice/internal/yugi_%02d.wav" % (15 + random)
 	var second := "yugi/voice/internal/yugi_17.wav"
-	# La pista de entrada arranca al crear el retrato. El contador del efecto
-	# empieza nueve ticks después, cuando suena gofuken (trazas Yugi 7 y 8).
-	var lead_in := 9
+	# La pista arranca al crear el retrato. En la demo el fundido 464490 consume los
+	# primeros ocho ticks, así que gofuken suena en la primera actualización del retrato.
+	# El duelo normal ya cuenta esos ticks dentro del retrato (trazas Yugi 7 y 8).
+	var lead_in := 1 if duel.game_mode == 5 else 9
 	var second_frame := lead_in + maxi(80, 15 + _voice_wait_ticks(first))
 	var final_frame := second_frame + maxi(33, _voice_wait_ticks(second))
 	d.merge({"mode": "gofu_portrait", "random": random, "second_frame": second_frame,

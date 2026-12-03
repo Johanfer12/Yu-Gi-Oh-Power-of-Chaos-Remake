@@ -151,7 +151,7 @@ func _collect_visual_events() -> bool:
 		if _kaiba_demo and event.get("kind", "") == "phase":
 			_phase_panel_set(int(event["p"]) & 1, int(event["phase"]))
 		_visual.enqueue(event, _duel)
-		if kind == "demo": _detail_event(event)
+		if kind in ["demo", "replay"]: _detail_event(event)
 		if _cursor_visual != null: _cursor_visual.event(event, _duel)
 		_visual_event_pos += 1
 	# Encolar un vuelo puede quitar su carta de la mesa entre ticks.
@@ -672,7 +672,7 @@ func _ready() -> void:
 	add_child(bg)
 	_setup_detail()
 	_setup_field()
-	_kaiba_demo = game == "kaiba" and kind == "demo"
+	_kaiba_demo = game == "kaiba" and kind in ["demo", "replay"]
 	if _kaiba_demo: _setup_phase_panel()
 	add_child(_board)
 	_setup_cursor()
@@ -791,6 +791,9 @@ func _show_stats(fraction: float) -> void:
 
 func _process(delta: float) -> void:
 	if _duel == null or _files.is_empty(): return
+	# El dibujo inicial del barrido llama a _process con la escena deshabilitada.
+	# En la demo de Yugi el primer comando espera a que el barrido libere la escena.
+	if game == "yugi" and kind == "demo" and not can_process(): return
 	if kind != "tutorial":
 		_replay_clock += NativeClock.ticks(delta)
 		while _replay_clock >= 1.0:

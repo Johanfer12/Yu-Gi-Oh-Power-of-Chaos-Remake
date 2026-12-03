@@ -343,9 +343,12 @@ func query_visual_object(kind: String, p: int, area: int, i: int, visual: Node2D
 	if kind == "pile":
 		if area not in [12, 13, 14, 15]: return {}
 		var pile: Dictionary = visual.table.piles[p][area]
+		var count := int(pile.get("count", 0))
 		var card := int(pile.get("top", -1))
-		return {"exists": true, "index": engine.f402460(card) if int(pile.get("count", 0)) > 0 and card >= 0 else 0,
-			"ref": _native_player(p) | (area << 1)}
+		# 43c5a0/43c660: el indice de la pila en +0x24 es count-1 salvo en el mazo (0).
+		ref_index = 0 if area == DuelMem.LOC_DECK or count <= 0 else ((count - 1) & 0xff)
+		return {"exists": true, "index": engine.f402460(card) if count > 0 and card >= 0 else 0,
+			"ref": _native_player(p) | (area << 1) | (ref_index << 6)}
 	if kind != "card": return {}
 	if area == 11:
 		if i < 0 or i >= visual.table.hand[p].size(): return {}
@@ -458,6 +461,16 @@ func waiting_for_player() -> bool:
 	return engine != null and not _done and (engine.m.u8(JoeyMem.TURN) & 1) == local_native_player \
 		and not is_running() and engine.m.u16(JoeyMem.QUEUE_COUNT) == 0 \
 		and engine.m.u8(0xa577fd) == 1 and engine.m.u8(0xa577ff) in [1, 21]
+
+
+## Seleccion de carta de trampa/magia rapida/cadena tras responder Si (597e90, 5baab0, 5986a0).
+func chain_prompt_selecting() -> bool:
+	if engine == null or _done or not dialog_open.is_empty() or not list_open.is_empty():
+		return false
+	var hold := engine.m.u32(0xa55ce8)
+	if (hold & 0x2000) != 0 and (((hold >> 5) & 63) == 10 or (hold & 31) == 10):
+		return true
+	return (engine.m.u32(0xa58260) & 0x200) != 0 and (engine.m.u8(0xa55cea) & 127) == 2
 
 
 func is_running() -> bool:
@@ -777,6 +790,11 @@ func _collect_native_events() -> void:
 				_lp_held.erase(side)
 				_emit("lp_popup_clear", {"p": side})
 			"4532c0": _emit("shuffle", {"p": int(args[1])})
+			"453830":
+				var object := int(args[1])
+				var ref := engine.m.u16(object + 0x24)
+				_emit("joey_exodia_piece", {"p": ref & 1, "slot": (ref >> 6) & 255,
+					"card": engine.f4022e0(engine.m.u32(object + 0x10)) & 0xffff})
 			"453b60": _emit("cmd", {"op": 5, "p": engine.cmd_p(), "args": [0, 0, 0]})
 			"4516a0": _emit("cmd", {"op": 0x14, "p": (engine.m.u16(JoeyMem.CMD) >> 15) & 1, "args": [0, 0, 0]})
 			"451b80": _emit("cmd", {"op": 4, "p": (engine.m.u16(JoeyMem.CMD) >> 15) & 1, "args": [int(args[1]), 0, 0]})
@@ -890,14 +908,37 @@ func _packed_location(native_ref: int) -> int:
 	return (native_ref & 1) | ((area & 15) << 1) | (index << 5) | (native_ref & 0xc000)
 
 
+## 40d070 paso 0: si sale del cementerio una carta que no es la cima, llama antes a 43c730
+## (pile_top) y aplaza el vuelo 41d6c0 hasta el paso 16.
+func _mail_waits_for_grave_top() -> bool:
+	var flag := engine.m.u8(0xa5506a)
+	if (flag >> 1) != 3: return false
+	var source := engine.m.u16(0xa55070)
+	if (source & 0x3e) != 0x1c: return false
+	if JoeyBase._s32(engine.f44baa0()) < 1001:
+		var p := _view_player(source & 1)
+		if is_instance_valid(presentation_visual):
+			var pile: Dictionary = presentation_visual.table.piles[p][DuelMem.LOC_GRAVE]
+			var top := int(pile.get("top", -1))
+			var top_idx := engine.f402460(top) if int(pile.get("count", 0)) > 0 and top >= 0 else 0
+			return top_idx != int(engine.m.u32(0xa5506c))
+		return false
+	return engine.m.u8(0xa55d6a + (source & 1) * 0xd44) != ((source >> 6) & 255)
+
+
 ## 40cf20 atiende el buzón una sola vez: activo (bit0) y aún sin despachar (byte alto0). El
 ## motor lo marca después como terminado (0x1106) y una retraducción duplicaría el movimiento.
 func _dispatch_mail() -> void:
 	var active_mail := engine.m.u16(0xa5506a)
-	if active_mail & 1 and active_mail >> 8 == 0:
-		_translate_mail()
-	elif active_mail & 1 == 0:
+	if active_mail & 1 == 0:
 		_mail_stamp = ""
+		return
+	var step := active_mail >> 8
+	if step == 0:
+		if _mail_waits_for_grave_top(): return
+		_translate_mail()
+	elif step == 16 and (active_mail & 0xfe) == 6 and engine.f41d0c0(engine.m.u32(0x5f300c)) & 255 == 0:
+		_translate_mail()
 
 
 func _mail_key() -> String:

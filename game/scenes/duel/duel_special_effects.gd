@@ -218,6 +218,34 @@ static func exodia_particles(event: Dictionary, frame: int) -> void:
 			# 43d232..43d245: nacen sobre la linea del barrido (centro - 201/2 + fila).
 			particles.append({"birth": frame, "pos": center + Vector2(x, height - 100)})
 
+static func exodia_wipe_state(counter: int) -> Dictionary:
+	if counter < 1028:
+		return {"active": false, "board_only": false, "level": 256, "half": 300, "top": 0, "bottom": 600}
+	if counter >= 1060:
+		return {"active": true, "board_only": true, "level": 0, "half": 0, "top": 300, "bottom": 300}
+	var level := (1060 - counter) * 8
+	var half := int(300 * level / 256)
+	return {"active": true, "board_only": false, "level": level, "half": half, "top": 300 - half, "bottom": 300 + half}
+
+
+static func exodia_wipe_row_alpha(counter: int, row: int) -> int:
+	var state := exodia_wipe_state(counter)
+	if state.board_only:
+		return 0
+	var level := int(state.level)
+	if level >= 256:
+		return 256
+	var top := int(state.top)
+	var bottom := int(state.bottom)
+	if row >= top and row < bottom:
+		return 256
+	if row >= top - 32 and row < top:
+		return (row - (top - 32)) * 8
+	if row >= bottom and row < bottom + 32:
+		return (bottom + 31 - row) * 8
+	return 0
+
+
 static func _exodia(owner: Node2D, event: Dictionary, frame: int) -> void:
 	var counter := maxi(0, frame * 4)
 	exodia_particles(event, frame)
@@ -292,17 +320,17 @@ static func _exodia(owner: Node2D, event: Dictionary, frame: int) -> void:
 			material.set_shader_parameter("hole_radius",int(ball.hole_radius))
 			sprite.material = material
 	if counter >= 1028:
-		# 43c0f0 -> 4160a0: close the retained attack toward the centre with
-		# two 32-row feathered bands, revealing surface2; no white flash.
+		# 43c0f0 -> 4160a0 (Yugi/Kaiba) y 454010 -> 4246f0 (Joey): cierra el ataque retenido hacia
+		# el centro en bandas de 32 filas (alfa 0..248 en pasos de 8), revelando surface2.
 		if _exodia_wipe_shader == null:
 			_exodia_wipe_shader = Shader.new()
-			_exodia_wipe_shader.code = "shader_type canvas_item; render_mode unshaded; uniform sampler2D retained : hint_screen_texture, repeat_disable, filter_nearest; varying float logical_y; uniform float wipe_half_height; void vertex(){logical_y=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).y;} void fragment(){vec4 c=textureLod(retained,SCREEN_UV,0.0); if(c.a>0.0001){c.rgb/=c.a;} COLOR*=c; COLOR.a*=clamp((wipe_half_height+32.0-abs(logical_y-300.0))/32.0,0.0,1.0); }"
+			_exodia_wipe_shader.code = "shader_type canvas_item; render_mode unshaded; uniform sampler2D retained : hint_screen_texture, repeat_disable, filter_nearest; varying float logical_y; uniform int wipe_half; void vertex(){logical_y=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).y;} void fragment(){vec4 c=textureLod(retained,SCREEN_UV,0.0); if(c.a>0.0001){c.rgb/=c.a;} COLOR*=c; int row=int(floor(logical_y)); float a=0.0; if(wipe_half>=300){a=1.0;} else {int top=300-wipe_half; int bottom=300+wipe_half; if(row>=top && row<bottom){a=1.0;} else if(row>=top-32 && row<top){a=float((row-(top-32))*8)/256.0;} else if(row>=bottom && row<bottom+32){a=float((bottom+31-row)*8)/256.0;}} COLOR.a*=a;}"
 		# Blend the retained surface once, including the overlapping ball draws.
 		var parts := owner.get_children().slice(first_part)
 		var group := CanvasGroup.new()
 		var material := ShaderMaterial.new()
 		material.shader = _exodia_wipe_shader
-		material.set_shader_parameter("wipe_half_height", (1060-counter)*300/32.0)
+		material.set_shader_parameter("wipe_half", int(exodia_wipe_state(counter).half))
 		group.material = material
 		owner.add_child(group)
 		for part in parts: part.reparent(group)
@@ -410,7 +438,7 @@ static func _dice(owner: Node2D, event: Dictionary, frame: int) -> void:
 static func _fusion(owner: Node2D, event: Dictionary, frame: int) -> void:
 	var counter := frame * 4
 	# Mantener visible la mesa bajo el mismo velo semitransparente del resultado.
-	_background(owner, Color(0, 0, 0, 0.5))
+	if not event.get("demo_shade", false): _background(owner, Color(0, 0, 0, 0.5))
 	var materials: Array = []
 	for id in event.get("materials",[]):
 		if id >= 0 and id != 0xffff: materials.append(id)

@@ -416,24 +416,22 @@ func f409d00() -> int:
 				cmd_advance()
 		2:
 			if (s & 0x780) == 0:
-				var n := _ji_hand_count(p)
+				# Godot supplies the visible objects through 41cee0; it has no x86 hand vector.
+				var n := m.u8(JoeyMem.pl(p) + JoeyMem.P_HAND_N) if visual_object_query.is_valid() else _ji_hand_count(p)
+				var want := f402460(m.u16(_JI_EXODIA_ANIM + ((s >> 11) & 7) * 4)) & 0xffff
 				var i := 0
 				while i < n:
 					var obj := f41cee0(p, 0xb, i)
-					var want := f402460(m.u16(_JI_EXODIA_ANIM + ((s >> 11) & 7) * 4)) & 0xffff
-					if obj_u32(obj, 0x10) == want:
-						# Byte +0x20 del objeto visual a 0 (presentacion).
+					if obj != 0 and obj_u32(obj, 0x10) == want:
 						f453830(0, obj)
-						# Insercion en la lista de efectos omitida.
 						break
 					i += 1
 			if (cmd_tick() & 0x3f80) >= 0x2800:
 				cmd_advance()
 		3:
-			# Espera de la lista de efectos omitida.
-			f45cf80(0, 1)
-			# Insercion en la lista de efectos omitida.
-			cmd_advance()
+			if not visual_busy("effects"):
+				f45cf80(0, 1)
+				cmd_advance()
 		4:
 			# Espera de la lista de efectos omitida.
 			cmd_advance()
