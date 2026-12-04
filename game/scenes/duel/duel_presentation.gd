@@ -227,10 +227,16 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 	var kind: String = e.get("kind", "")
 	var p: int = int(e.get("p", 0)) & 1
 	if kind == "lp_change":
-		# Y45d840/Ka45f510: con una cantidad de combate retenida solo se libera el contador.
+		# Y404270/Ka4045a0 paso 0 + Y45d840/Ka45f510: con una cantidad de combate retenida solo
+		# se libera en el paso 3; sin ella se fija el popup (32 ticks hasta +0x34 >= 0x100) y
+		# el paso 1 espera a que termine antes de lanzar la reaccion de LP (Y4026b0/Ka4026a0).
 		if _lp_number.is_empty():
 			var sound := "damage" if int(e.amount) < 0 else "life_up"
 			Audio.play_sfx("%s/voice/internal/%s.wav" % [game, sound])
+			if game in ["yugi", "kaiba"]:
+				_lp_number[p] = {"zone": -1, "amount": int(e.amount), "start": visual_tick}
+				pending.append({"kind": "lp_hold", "mode": "lp_hold", "p": p, "amount": int(e.amount), "frames": 32})
+				if active.is_empty(): _begin()
 		return
 	if kind == "lp_popup":
 		if not _lp_number.has(p):
@@ -241,7 +247,8 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		return
 	if kind == "grave_top":
 		if int(table.piles[p][DuelMem.LOC_GRAVE]["count"]) <= 0: return
-		e = e.merged({"kind": "pile_top", "loc": DuelMem.LOC_GRAVE}, true)
+		# Y402a00 -> 438b90(7) pide card_move.wav (0x1000000f) al subir una carta al tope.
+		e = e.merged({"kind": "pile_top", "loc": DuelMem.LOC_GRAVE, "sound_file": "card_move"}, true)
 		kind = "pile_top"
 	if kind == "deck_top":
 		var pile: Dictionary = table.piles[p][DuelMem.LOC_DECK]
@@ -261,8 +268,10 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		var loc := int(e["loc"])
 		if table.piles[p].has(loc):
 			var center := pile_object_position(p, loc, 1)
-			pending.append({"kind":kind, "mode":kind, "p":p, "loc":loc, "card":int(e.card),
-				"before":int(table.piles[p][loc].top), "center":center, "hide":[center], "frames":8})
+			var entry := {"kind":kind, "mode":kind, "p":p, "loc":loc, "card":int(e.card),
+				"before":int(table.piles[p][loc].top), "center":center, "hide":[center], "frames":8}
+			if e.has("sound_file"): entry["sound_file"] = e["sound_file"]
+			pending.append(entry)
 			if active.is_empty(): _begin()
 		return
 	# Setter absoluto de LP del objeto nativo; no inicia una cuenta animada.
@@ -443,6 +452,15 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 					[32, "kaiba/voice/internal/ka50.wav"] if p == 0 else [96, "kaiba/voice/internal/ka13.wav"],
 					[96, "kaiba/voice/internal/fusion2.wav"],
 				]
+			if game == "joey":
+				# Jo4524f0 (contador = fotograma * 4): fusion1 en 4, fusion2 en 0x180 y Jo403d70
+				# (joey_50 en 0x80 para jugador local, joey_12 en 0x40 para rival).
+				d["sounds"] = [
+					[1, "joey/voice/internal/fusion1.wav"],
+					[96, "joey/voice/internal/fusion2.wav"],
+				]
+				if e.get("reactions", true):
+					d["sounds"].append([32, "joey/voice/internal/joey_50.wav"] if p == 0 else [16, "joey/voice/internal/joey_12.wav"])
 			if game == "yugi":
 				# 0x439d20 (contador = fotograma * 4): fusion1 en 4 (sonido de modo), fusion2 en
 				# 0x180; +0x10 es el jugador (0x43eb90, param_1 de 0x406450): el humano oye
@@ -572,7 +590,12 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			if kind == "card_to_banish":
 				d["from_pos"] = DuelGeometry.location(p, 0, int(e.get("c", 0)))
 				d["src"] = [p, 0, int(e.get("c", 0))]
-			if game in ["kaiba", "joey"] and (kind.contains("banish") or (kind == "zone_to" and e.get("b", 0) != 0)):
+			if game == "kaiba" and kind == "field_to_banish":
+				# Ka42fff0: 0x7b traslada primero la carta al monton de excluidas (8 ticks, card_move.wav)
+				# y al llegar crea 42fe40 (exclusion.txt + ignore.wav, ocupado mientras c < 0xc0 = 16 ticks).
+				d["banish_after"] = true
+				d["banish_hidden"] = (int(e.get("flags", 0)) & 2) == 0
+			elif game in ["kaiba", "joey"] and (kind.contains("banish") or (kind == "zone_to" and e.get("b", 0) != 0)):
 				d["mode"] = "exclusion"
 				d["center"] = d["from_pos"]
 				d["sound_file"] = "ignore"
@@ -864,15 +887,17 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 					d["mode"] = "exodia"
 					d["frames"] = 180
 					if game in ["yugi", "kaiba", "joey"]:
-						# 0x43bff0 pide exodia_a..e al empezar cada fase del contador (c = fotograma
-						# * 4): 0, 0x13c, 0x1fc, 0x23c y 0x344 (exodia_a ya es el sonido del modo).
-						# Kaiba 43c710: mismos umbrales 13c/1fc/23c/344 y paso4.
+						# Y43bff0/Ka43e760 piden exodia_a cinco veces (pieza * 16: ticks 0, 16, 32, 48 y 64)
+						# y exodia_b..e en 0x13c, 0x1fc, 0x23c y 0x344 (ticks 79, 127, 143 y 209).
 						d["sounds"] = [[79, "%s/voice/internal/exodia_b.wav" % game], [127, "%s/voice/internal/exodia_c.wav" % game],
 								[143, "%s/voice/internal/exodia_d.wav" % game], [209, "%s/voice/internal/exodia_e.wav" % game]]
-						# Jo454010: cada pieza tiene su propio sonido (ids13..17).
 						if game == "joey":
+							# Jo454010: cada pieza tiene su propio sonido (ids 13..17).
 							for piece in 5: d["sounds"].append([piece * 16, "joey/voice/internal/exodia_a%d.wav" % (piece + 1)])
-						if game == "yugi": pending.append(_exodia_hand(p, duel))
+						else:
+							for piece in 5: d["sounds"].append([piece * 16, "%s/voice/internal/exodia_a.wav" % game])
+						# Y406a30 y Ka406cf0 retiran las cinco piezas de la mano antes de crear Exodia.
+						if game in ["yugi", "kaiba"]: pending.append(_exodia_hand(p, duel))
 				_:
 					return
 			if d["mode"] not in ["summon", "special", "chain", "zone_marker_joey"]: d["center"] = Vector2(525, 300)
@@ -976,10 +1001,12 @@ func _exodia_hand(p: int, duel: Duel) -> Dictionary:
 			if (duel.m.u16(0xa11fb8 + q + i * 4) & 0xfff) == wanted:
 				ghosts.append({"start": 16 * k, "slot": i, "card": PIECES[k]})
 				break
-	var frames := 64 + 33
+	# Y406a30/Ka406cf0: casos 0-1 (2 ticks), caso 2 (0x2800/0x80 = 80 ticks; pieza 4 nace en 64),
+	# caso 3 (16 ticks hasta terminar fantasma 4 + 1 tick de 401bc0/401ba0), casos 4-5 (2 ticks) = 101.
+	var frames := 101
 	var d := {"kind": "cmd", "mode": "exodia_hand", "p": p, "ghosts": ghosts, "count": count,
 			"center": Vector2(525, 300)}
-	if p == 1:
+	if p == 1 and game == "yugi":
 		d["sound_file"] = "yugi_65"
 		frames = maxi(frames, PortraitEffects.voice_frames(game, "yugi_65"))
 	d["frames"] = frames
@@ -990,10 +1017,15 @@ func _render_exodia_hand(frame: int) -> void:
 	var p: int = active["p"]
 	for g: Dictionary in active["ghosts"]:
 		var t := frame - int(g["start"])
-		if t < 0 or t >= 31:
+		if t < 0:
+			continue
+		var base_pos := hand(p, int(g["slot"]), int(active["count"]))
+		if not (base_pos in _exodia_hidden_centers):
+			_exodia_hidden_centers.append(base_pos)
+		if t >= 31:
 			continue
 		var c := (t + 1) * 8
-		var pos := hand(p, int(g["slot"]), int(active["count"])) + Vector2(0, c / 4 if p == 1 else -c / 4)
+		var pos := base_pos + Vector2(0, c / 4 if p == 1 else -c / 4)
 		var sprite := _card(int(g["card"]), pos, p == 0, DuelGeometry.HAND_SIZE)
 		if sprite != null:
 			sprite.modulate.a = (255 - c) / 255.0
@@ -1521,6 +1553,17 @@ func _finish_objects() -> void:
 			table.land(dst[0], dst[1], dst[1] != DuelMem.LOC_DECK or int(dst[2]) == 0)
 			if game == "joey" and dst[1] == DuelMem.LOC_BANISH and not placed.is_empty():
 				table.piles[dst[0]][dst[1]]["flash_tick"] = visual_tick
+				if mode == "move":
+					# Jo43d810: al llegar a excluidas crea exclusion.txt y pide ignore.wav (0x10000024).
+					overlays.append({"event": {"kind": "card_to_banish", "mode": "exclusion", "p": int(active["p"]),
+						"card": int(active.get("card", 0)), "center": active["to_pos"],
+						"sound_file": "ignore", "frames": 24, "native_lifetime": 24}, "frame": 0})
+					Audio.play_sfx("joey/voice/internal/ignore.wav")
+			if mode == "move" and active.get("banish_after", false):
+				# Ka42fff0 -> 42fe40: exclusion.txt + ignore.wav al llegar a LOC_BANISH (16 ticks ocupado).
+				pending.push_front({"kind": "field_to_banish", "mode": "exclusion", "p": int(active["p"]),
+					"card": int(active.get("card", 0)), "center": active["to_pos"],
+					"sound_file": "ignore", "hidden": bool(active.get("banish_hidden", false)), "frames": 16})
 	elif active.has("native_turn") and not placed.is_empty():
 		var flags: int = int(active.native_turn.target)
 		placed["face"] = (flags & 2) != 0
@@ -1595,8 +1638,9 @@ func _begin() -> void:
 		if _sacrifice.has(active["key"]): _sacrifice[active["key"]]["release"] = true
 	var mode: String = active["mode"]
 	var kind: String = active.get("kind", "")
-	if game == "yugi" and mode in ["summon_portrait", "gofu_portrait", "fusion"] and _duel_ref != null and _duel_ref.game_mode == 5:
-		# 4379d0 detiene el avance del motor y los efectos durante el fundido 464490.
+	if (game == "yugi" and mode in ["summon_portrait", "gofu_portrait", "fusion"] and _duel_ref != null and _duel_ref.game_mode == 5) \
+			or (game == "joey" and mode == "fusion"):
+		# Y4379d0 / Jo4520e0 detienen el avance del motor y los efectos durante el fundido.
 		active["demo_shade"] = true
 		_shade_on = true
 		_tick_shade()
@@ -1651,8 +1695,22 @@ func _begin() -> void:
 		sound = ""
 		var move_sound := "%s/voice/internal/card_move.wav" % game
 		active["sounds"] = [[8, move_sound], [16, move_sound], [24, move_sound], [32, move_sound]]
-	if mode == "fusion" and game == "kaiba": sound = "" # Sin fusion1 en 43f2c0.
-	if mode == "fusion" and active.get("demo_shade", false):
+	if mode == "dice":
+		# Y43aab0/Jo456b90 piden dice.wav en los dos botes: contador 0x100 (tick 64) y 0x180 (tick 80).
+		sound = ""
+		var dice_sound := "%s/voice/internal/dice.wav" % game
+		active["sounds"] = [[64, dice_sound], [80, dice_sound]]
+	if mode == "coin":
+		# Y43afb0/Jo457520 piden coin.wav cuando q == 0 para cada moneda (ticks 16, 32 y 48).
+		sound = ""
+		var coin_sound := "%s/voice/internal/coin.wav" % game
+		var coin_count := 3 if int(active.get("op", 0xe0)) == 0xe1 else 1
+		var coin_sounds := []
+		for n in coin_count:
+			coin_sounds.append([16 + n * 16, coin_sound])
+		active["sounds"] = coin_sounds
+	if mode == "fusion" and game in ["kaiba", "joey"]: sound = "" # Sin fusion1 en constructor (Ka43f2c0/Jo4520e0).
+	if mode == "fusion" and game == "yugi" and active.get("demo_shade", false):
 		active["sounds"].push_front([1, "yugi/voice/internal/fusion1.wav"])
 		sound = ""
 	if mode == "set": sound = "" # Y43e280/Ka43e9b0: el constructor no reproduce audio.
@@ -1662,14 +1720,14 @@ func _begin() -> void:
 	if mode == "summon": sound = "" # Joey igual (mismo cotejo)
 	# 4062b0 (0x7f) -> 4077f0: el cambio de posicion pide card_open, no card_move.
 	if mode == "change_position" and game in ["yugi", "kaiba"]: sound = "card_open"
-	# 0x84 (equipar): solo equip.wav al llegar (43a970), sin card_move al empezar el vuelo.
-	if mode == "move" and active.get("kind", "") == "cmd84" and game in ["yugi", "kaiba"]: sound = ""
+	# 0x84 (equipar): solo equip.wav al llegar (Y43a970/Ka/Jo456490), sin card_move al empezar el vuelo.
+	if mode == "move" and active.get("kind", "") == "cmd84": sound = ""
 	if mode == "attack" and game == "yugi" and active.get("kind", "") == "cmd34":
 		sound = ""
 		active["sounds"] = [[12, "yugi/voice/internal/attack.wav"]]
 	if mode == "move" and int(active.get("frames", 0)) == 0: sound = "" # Sin objeto que mover.
 	if mode == "move" and active.get("instant", false): sound = "" # 414810 no suena.
-	if mode == "exodia" and game == "joey": sound = "" # Jo453b60 no pide exodia_a.
+	if mode == "exodia": sound = "" # Y43bff0/Ka43e760/Jo454010 disparan exodia_a en active["sounds"].
 	if mode == "lp_total": sound = "" if settled else "life_up" if active["to"] > active["from"] else "damage"
 	if mode == "battle_result" and active.has("damage"):
 		# 40ccf0, estado7: damage.wav tambien suena con flags&6 aunque no se pierdan LP.
@@ -1722,7 +1780,7 @@ func voice_file(id: int) -> String:
 	return ""
 
 func _finish_music() -> void:
-	if active.get("mode", "") == "joey_summon" and _duel_ref != null:
+	if (active.get("mode", "") == "joey_summon" or (game == "joey" and active.get("mode", "") == "fusion")) and _duel_ref != null:
 		Audio.play_music(load("res://scenes/duel/duel_music.gd").path(game, _duel_ref.game_mode if _duel_ref.game_mode != 0 else Game.duel_mode, [displayed_lp[0], displayed_lp[1]]))
 	if active.get("mode", "") in ["summon_portrait", "blueeyes_portrait", "gofu_portrait"]:
 		Audio.stop_music()
@@ -1999,8 +2057,8 @@ func _render() -> void:
 		if progress < 0: continue
 		var z: int = number["zone"]
 		BasicEffects._damage_number(self, number["amount"], zone(p, z) if z >= 0 else zone(p, 7), progress)
-	# El comando 0x95 solo espera al efecto de sacrificio, que ya se ha dibujado arriba.
-	if active.is_empty() or active["mode"] == "sacrifice_release": return
+	# El comando 0x95 solo espera al efecto de sacrificio; lp_hold dibuja desde _lp_number arriba.
+	if active.is_empty() or active["mode"] in ["sacrifice_release", "lp_hold"]: return
 	if active.get("demo_shade", false) and frame == 0: return
 	if active["mode"] == "multi":
 		for sub: Dictionary in active["events"]: BasicEffects.render(self, sub, frame)

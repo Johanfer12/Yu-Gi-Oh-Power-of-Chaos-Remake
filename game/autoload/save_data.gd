@@ -510,26 +510,7 @@ func ensure_game(game: String, validate_startup := true) -> void:
 		data.erase("starter_pending")
 		changed = true
 	var joey: Dictionary = stats.get_or_add("joey", {})
-	if game == "joey" and not joey.get("started", joey.has("level")):
-		var previous := false
-		for key in data["collection"]:
-			var card := CardDB.by_id(int(key))
-			if int(data["collection"][key]) > 0 and (int(card.get("pack", 0)) & 3) != 0 \
-					and (int(card.get("pack", 0)) & 4) == 0:
-				previous = true
-				break
-		var options: Dictionary = data.get_or_add("options", {})
-		var own: Dictionary = options.get_or_add("joey", {})
-		# 5bee30 calcula db2/db3 con db4 (cartas anteriores) ANTES de recalcularlo con 5bedd0:
-		# en una partida nueva aún vale 0 y el nivel empieza en 1. Escribe un byte; los
-		# consumidores 489784/44bc15 lo extienden sin signo.
-		joey["level"] = (1 - 2 * int(bool(own.get("card_set_full", false)))) & 0xff
-		joey["shown_level"] = joey["level"]
-		joey["started"] = true
-		own["card_set_full"] = previous
-		own["limited"] = false
-		changed = true
-	if game == "joey" and int(joey.get("level", 1)) == 0xff and not joey.get("level_start_checked", false):
+	if game == "joey" and int(joey.get("level", 0)) == 0xff and not joey.get("level_start_checked", false):
 		# Hasta alpha.22 el port calculaba el nivel inicial con db4 ya recalculado: quien tenía
 		# cartas de Yugi/Kaiba empezaba en 0xff, nivel que ni sube ni baja. Se lleva una vez
 		# al nivel 1 con el que empieza el original.
@@ -541,6 +522,37 @@ func ensure_game(game: String, validate_startup := true) -> void:
 		changed = _ensure_startup_deck(game) or changed
 	if changed:
 		save()
+
+
+## Joey 4834a0 -> 5bee30: inicializa el nivel (db2/db3), FULL (db4) y LIMITED (dae) una sola vez
+## cuando db1 == 0. El original NO lo llama al arrancar (410b50 usa 483440) ni en el titulo/menu
+## de duelo (de ahi 0 estrellas en una partida nueva): solo al entrar en Opciones (48a150 caso 8),
+## Editor (46e260), Lista de cartas (47daa0/47dce0), salir de LAN (421630) o tras un duelo (446df0).
+func init_joey_progress(persist := false) -> bool:
+	var stats: Dictionary = data.get_or_add("stats", {})
+	var joey: Dictionary = stats.get_or_add("joey", {"wins": 0, "losses": 0, "draws": 0})
+	if joey.get("started", joey.has("level")):
+		return false
+	var previous := false
+	for key in data.get("collection", {}):
+		var card := CardDB.by_id(int(key))
+		if int(data["collection"][key]) > 0 and (int(card.get("pack", 0)) & 3) != 0 \
+				and (int(card.get("pack", 0)) & 4) == 0:
+			previous = true
+			break
+	var options: Dictionary = data.get_or_add("options", {})
+	var own: Dictionary = options.get_or_add("joey", {})
+	# 5bee30 calcula db2/db3 con db4 (cartas anteriores) ANTES de recalcularlo con 5bedd0:
+	# en una partida nueva aun vale 0 y el nivel empieza en 1. Escribe un byte; los
+	# consumidores 489784/44bc15 lo extienden sin signo.
+	joey["level"] = (1 - 2 * int(bool(own.get("card_set_full", false)))) & 0xff
+	joey["shown_level"] = joey["level"]
+	joey["started"] = true
+	own["card_set_full"] = previous
+	own["limited"] = false
+	if persist:
+		save()
+	return true
 
 
 ## Conserva la ranura comun del original. Version 1 separaba totales por juego:
@@ -562,6 +574,8 @@ func _migrate_shared_stats() -> void:
 ## 5406f0/540720/540760: todos los juegos actualizan la misma ranura +10f8.
 func record_result(game: String, result: int) -> Dictionary:
 	ensure_game(game)
+	if game == "joey":
+		init_joey_progress()
 	var stats: Dictionary = data["stats"][game]
 	var key := {1: "wins", 2: "losses", 3: "draws"}.get(result, "") as String
 	if key != "":

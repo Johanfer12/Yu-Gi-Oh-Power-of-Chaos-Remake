@@ -4,6 +4,12 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.57
+
+- **Joey: Fusion, chains, banish, dice, coins and Ground Collapse.** Joey now plays the full Fusion animation and audio, Chain Link icons, Banish exclusion effects, and lets you select empty Monster Zones for Ground Collapse. Also fixed dice and coin visuals/audio, command queue execution when opening dialogs such as Time Wizard, and Special Summon RNG parity.
+- **Yugi and Kaiba: Exodia, banish, dialogs and LP timing.** Kaiba now plays the Exodia hand-sweep sequence before Exodia appears, both Yugi and Kaiba play all five Exodia hand sounds and hide pieces in flight, Kaiba banishes fly to the Removed pile before the exclusion effect, Kaiba and Joey dialogs use native line height, and effect LP changes wait the original 32 ticks before LP reaction voices.
+- **Joey starting level and Options screens.** New Joey profiles now start at level 1 (1 star) as in the original, and the Options screens and sliders across all three games match native positions and visuals.
+
 ## v0.1.0-alpha.56
 
 - **Android: cancel trap and chain selection.** After tapping **Yes** on an activation or chain prompt, a **Cancel** button now appears at the top right so you can return to the Yes/No prompt if you change your mind. You can also tap empty space in Menu mode (or hold empty space in Hold mode) to cancel, and tapping your set card on the opponent's turn now opens the **Activate** menu consistently (issue #38).

@@ -60,6 +60,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 			# aleatoriedad del duelo (traza Frida 2026-10-08: 2088 llamadas desde 52386c). El
 			# motor espera a la animacion, de modo que consumirlas al preparar el efecto deja el
 			# generador igual que repartirlas tick a tick (suponiendo que no se salten dibujos).
+			var rng: MsvcRand = duel.engine.rng if (duel is JoeyPresentationAdapter and duel.engine != null) else duel.rng
 			var jitters: Array = []
 			for tick in 41:
 				var offsets := PackedInt32Array()
@@ -69,7 +70,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 					for row in image.get_height():
 						var offset := 0
 						if width > 0:
-							offset = duel.rng.rand() % width - width / 2
+							offset = rng.rand() % width - width / 2
 						offsets.append(offset)
 				jitters.append(offsets)
 			d["special_jitters"] = jitters

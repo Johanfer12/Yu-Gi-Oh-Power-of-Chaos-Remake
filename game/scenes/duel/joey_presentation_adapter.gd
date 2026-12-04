@@ -425,9 +425,9 @@ func frame() -> bool:
 	if not list_open.is_empty():
 		return true
 	if not dialog_open.is_empty():
-		if int(dialog_open.get("type", 0)) in [8, 9]:
-			# 4415e0/441ad0 keep their window alive while the native queue
-			# executes the chosen discards/materials. Never reenter a phase here.
+		if int(dialog_open.get("type", 0)) in [8, 9] or engine.m.u16(JoeyMem.QUEUE_COUNT) > 0 or is_running():
+			# 5bc700 ejecuta la cola de comandos (5b9ca0) antes que la fase incluso con un cuadro
+			# abierto (4415e0/441ad0 en 8/9 y cartas como Time Wizard que encolan 0x94 al abrir tipo 7).
 			engine.events.clear()
 			_native_event_pos = 0
 			_dispatch_mail()
@@ -789,6 +789,14 @@ func _collect_native_events() -> void:
 				var side := _lp_side(int(args[0]))
 				_lp_held.erase(side)
 				_emit("lp_popup_clear", {"p": side})
+			"4520e0":
+				var materials: Array[int] = []
+				for k in [3, 4, 5]:
+					var m_idx := int(args[k]) & 0xffff
+					if m_idx != 0 and m_idx != 0xffff:
+						materials.append(engine.f4022e0(m_idx) & 0xffff)
+				_emit("fusion", {"p": int(args[1]) & 1, "card": engine.f4022e0(int(args[2]) & 0xffff) & 0xffff,
+					"materials": materials, "reactions": _native_reactions_enabled()})
 			"4532c0": _emit("shuffle", {"p": int(args[1])})
 			"453830":
 				var object := int(args[1])
@@ -798,6 +806,8 @@ func _collect_native_events() -> void:
 			"453b60": _emit("cmd", {"op": 5, "p": engine.cmd_p(), "args": [0, 0, 0]})
 			"4516a0": _emit("cmd", {"op": 0x14, "p": (engine.m.u16(JoeyMem.CMD) >> 15) & 1, "args": [0, 0, 0]})
 			"451b80": _emit("cmd", {"op": 4, "p": (engine.m.u16(JoeyMem.CMD) >> 15) & 1, "args": [int(args[1]), 0, 0]})
+			"41f530": _emit("cmd", {"p": int(args[0]) & 1, "op": 0x0a, "args": [int(args[1]), int(args[2]), 0]})
+			"41f550": _emit("cmd", {"p": int(args[0]) & 1, "op": 0x0b, "args": [int(args[1]), int(args[2]), 0]})
 			"486ca0": _emit("zone_marker", {"type": 0, "p": int(args[0]), "zone": int(args[1])})
 			"486e50": _emit("zone_marker_clear")
 			"486cc0": _emit("zone_marker", {"type": 1, "p": int(args[0]), "zone": int(args[1])})

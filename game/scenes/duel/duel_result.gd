@@ -85,6 +85,8 @@ func _record(duel_flags := 0) -> void:
 	# la rendicion no suma victorias/derrotas, racha ni nivel; una victoria previa deja la racha a 0.
 	if (_surrendered and game == "joey") or (game != "joey" and (duel_flags & 0x100) != 0):
 		SaveData.ensure_game(game)
+		if game == "joey":
+			SaveData.init_joey_progress()
 		var surrendered_stats: Dictionary = SaveData.data["stats"][game]
 		if int(surrendered_stats.get("streak_last", 0)) == 1:
 			surrendered_stats["streak"] = 0

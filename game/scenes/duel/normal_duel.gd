@@ -293,9 +293,10 @@ func _process(_delta: float) -> void:
 	if not _duel.dialog_open.is_empty():
 		_duel.set_frame_input(_press_bits, 0, _hover_input(), -1)
 		_press_bits = 0
-		# 53dbf0 ejecuta la cola antes de540db0. Los selectores8/9 emiten
-		# descartes/materiales mientras la ventana sigue ocupando la ranura.
-		if int(_duel.dialog_open.get("type", 0)) in [8, 9]:
+		# 53dbf0/Jo5bc700 ejecutan la cola antes del bloqueo de cuadro. Los selectores 8/9 y
+		# efectos de Joey como Time Wizard (encola 0x94 al abrir tipo 7) vacian la cola aqui.
+		if int(_duel.dialog_open.get("type", 0)) in [8, 9] \
+				or (_duel is JoeyPresentationAdapter and ((_duel as JoeyPresentationAdapter).engine.m.u16(JoeyMem.QUEUE_COUNT) > 0 or _duel.is_running())):
 			for _i in range(steps):
 				_duel.frame()
 			_collect_visual_events()
@@ -438,11 +439,15 @@ func _attackers_available() -> int:
 ## Objeto bajo el cursor tal como lo ve el original: jugador, ubicacion, posicion y la carta
 ## (indice) del objeto visual. El mazo tambien es un objeto (ubicacion 0xd).
 func _hover_input() -> Dictionary:
-	if _hover_card.is_empty():
+	var target := _hover_card
+	if target.is_empty() and game == "joey":
+		# Jo596d70 (Ground Collapse) y selectores de casillas vacias consultan 0xa55044..4c.
+		target = _hit_zone(PointerGlide.hover(_pointer_pos))
+	if target.is_empty():
 		return {}
-	var p: int = _hover_card["p"]
-	var loc: int = _hover_card["loc"]
-	var i: int = _hover_card["i"]
+	var p: int = target["p"]
+	var loc: int = target["loc"]
+	var i: int = target["i"]
 	var card := 0
 	if loc != 13:
 		card = _duel.m.u16(_duel.f5419b0(p, loc, i)) & 0xfff

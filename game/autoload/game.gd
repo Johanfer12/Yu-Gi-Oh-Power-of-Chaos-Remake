@@ -272,6 +272,8 @@ func open_ending(game: String, mode := "credits") -> void:
 
 func open_deck_editor(game: String) -> void:
 	current_game = game
+	if game == "joey":
+		SaveData.init_joey_progress()
 	goto(load("res://scenes/deck_editor/deck_editor.gd").new(game))
 
 
@@ -413,6 +415,8 @@ func open_lan(game: String) -> void:
 	current_game = game
 	var scene: Node2D = load("res://scenes/lan/lan_connect.gd").new(game)
 	scene.finished.connect(func(next: String) -> void:
+		if game == "joey":
+			SaveData.init_joey_progress()
 		if next == "janken":
 			match_duel = 1
 			match_results = [0, 0, 0]
@@ -488,7 +492,7 @@ func choose_rival_deck(game: String) -> String:
 	if game == "kaiba":
 		return RivalDeckChoice.kaiba(pct, last, run, has_previous_cards(game), func(): return UiRandom.draw())
 	if game == "joey":
-		return RivalDeckChoice.joey(int(stats.get("level", 1)) & 255, joey_full_cards(), func(): return UiRandom.draw())
+		return RivalDeckChoice.joey(int(stats.get("level", 0)) & 255, joey_full_cards(), func(): return UiRandom.draw())
 	var suffix := ""
 	var strong := func() -> String: return "kk" if (UiRandom.draw() & 1) != 0 else "k"   # 0x437f1d
 	if pct < 45:
@@ -531,10 +535,9 @@ func has_previous_cards(game: String) -> bool:
 	return false
 
 
-## Jo48a150/44bbe0: FULL selecciona FUL y suma2 al nivel; inventario solo habilita el botón.
+## Jo48a150/44bbe0: FULL selecciona FUL y suma 2 al nivel; db4 empieza en 0 hasta 5bee30.
 func joey_full_cards() -> bool:
-	return bool(SaveData.data.get("options", {}).get("joey", {}).get(
-			"card_set_full", has_previous_cards("joey")))
+	return bool(SaveData.data.get("options", {}).get("joey", {}).get("card_set_full", false))
 
 
 ## Tras el resultado: en Yugi, su salida (escena 6, DAT_005af6f8 = 1) y despues el titulo.
@@ -558,6 +561,8 @@ func finish_normal_duel(game: String, winner: int) -> void:
 
 func open_card_list(game: String) -> void:
 	current_game = game
+	if game == "joey":
+		SaveData.init_joey_progress()
 	goto(load("res://scenes/card_list/card_list.gd").new(game))
 
 

@@ -34,7 +34,7 @@ static func coin_state(counter: int, count: int, n: int, result: int, source: Ve
 	# 43b49a/43bbba: después del giro, el bit visual cero muestra la celda 13.
 	var face := 13 if q > 0 and bit == 0 else 6
 	if q > 0 and q < 256: face = (int((70 if bit else 63) * q / 256) + 6) % 14
-	return {"q": q, "end": end, "visible": q > -128, "pos": pos, "elevation": int(wave * -50 / 256), "zoom": zoom, "alpha": clampi(alpha, 0, 256), "face": face, "shadow": [1,2,3,3,2,1,0,1,2,3,3,2,1,0][face]}
+	return {"q": q, "end": end, "visible": q > -128, "pos": pos, "wave": wave, "elevation": int(wave * -50 / 256), "zoom": zoom, "alpha": clampi(alpha, 0, 256), "face": face, "shadow": [1,2,3,3,2,1,0,1,2,3,3,2,1,0][face]}
 
 static func board_state(counter: int, n: int, source: Vector2, complete: bool = true) -> Dictionary:
 	var q := counter - n * 72 if complete else counter
@@ -366,9 +366,10 @@ static func _coin(owner: Node2D, event: Dictionary, frame: int) -> void:
 		var pos: Vector2 = state.pos
 		var alpha := int(state.alpha) / 256.0
 		var zoom := int(state.zoom)
+		var wave := int(state.wave)
 		var q := int(state.q)
 		if q > 0 and q < 256:
-			_sheet(owner, "coin_sha", 4, state.shadow, pos + Vector2.ONE * int(zoom * 25 / 256), minf(1, zoom / 256.0), alpha)
+			_sheet(owner, "coin_sha", 4, state.shadow, pos + Vector2.ONE * int(wave * 25 / 256), 1.0, alpha)
 		else: _sheet(owner, "coin_sha", 4, 0, pos + Vector2.ONE, 1, alpha)
 		_sheet(owner, "coin_rotate", 14, state.face, pos + Vector2(0, state.elevation), zoom / 256.0, alpha)
 		if q >= 256 and q < 320:
@@ -390,7 +391,7 @@ static func _coin(owner: Node2D, event: Dictionary, frame: int) -> void:
 			var sparkle := end + 256 - star * 16
 			if sparkle >= 0 and sparkle < 64:
 				var star_frame: int = [3,2,1,0,0,1,2,3][sparkle / 8]
-				var offset := Vector2(int(sparkle * star / 4) - int(star / 2), int(((sparkle + star * 2) & 7) * 14 / 8) - 14)
+				var offset := Vector2(star * 10 - 20, ((n * 2 + star * 3) & 7) * 5 - 20)
 				_sheet(owner, "coin_kirari", 4, star_frame, pos + offset)
 
 static func _texture(owner: Node2D, name: String, folder: String = "effect") -> Texture2D:
@@ -411,7 +412,7 @@ static func dice_state(counter: int, result: int, source: Vector2) -> Dictionary
 	if counter < -192: zoom = counter * 4 + 1024
 	var selector: int = 0 if counter <= 256 else [4,4,2,2,2,4][clampi(result,1,6) - 1]
 	var offset: int = [8,4,8,0,4,0][clampi(result,1,6) - 1]
-	var pattern := int(counter / 8) + 256 + offset if upper else 255 - int(counter / 8) - offset
+	var pattern := (int(counter / 8) + 256 if upper else 255 - int(counter / 8)) + offset
 	return {"pos":pos,"wave":wave,"zoom":zoom,"selector":selector,"pattern":posmod(pattern,6 if selector == 0 else 16),"shadow_pattern":posmod(pattern,6 if selector == 0 else 4),"alpha":clampi((768-counter)*4 if counter>704 else 256,0,256)}
 
 static func _dice(owner: Node2D, event: Dictionary, frame: int) -> void:
@@ -432,8 +433,12 @@ static func _dice(owner: Node2D, event: Dictionary, frame: int) -> void:
 		var sheet := "dice_random" if selector == 0 else "dice_ani_2453" if selector == 2 else "dice_ani_5621"
 		_sheet(owner,sheet,6 if selector == 0 else 16,state.pattern,pos+Vector2(0,int(wave * -50 / 256)),zoom/256.0,alpha)
 	else:
-		owner._asset("dice_dci_sha",pos,1,alpha)
-		owner._asset("dice_decide%d" % result,pos,1,alpha)
+		# Y43af20 / Jo4570ca: sombra y cara final comparten esquina superior izquierda (pos - 16).
+		var corner := pos - Vector2(16, 16)
+		var sha_tex := _texture(owner, "dice_dci_sha")
+		var dec_tex := _texture(owner, "dice_decide%d" % result)
+		owner._asset("dice_dci_sha", corner + sha_tex.get_size() / 2.0 if sha_tex else pos, 1, alpha)
+		owner._asset("dice_decide%d" % result, corner + dec_tex.get_size() / 2.0 if dec_tex else pos, 1, alpha)
 
 static func _fusion(owner: Node2D, event: Dictionary, frame: int) -> void:
 	var counter := frame * 4

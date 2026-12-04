@@ -149,11 +149,13 @@ func setup(scene_node: Node, the_duel: Duel, game_id: String, text: String) -> v
 	else:
 		_text = text.strip_edges()
 	var font := ThemeDB.fallback_font
+	var font_size := JOEY_OPTION_FONT_SIZE if game in ["kaiba", "joey"] else FONT_SIZE
+	var line_step := (JOEY_OPTION_FONT_SIZE + JOEY_OPTION_LINE_GAP) if game in ["kaiba", "joey"] else LINE
 	if game == "joey": _text_width = 372 #488140: 412 - 2*16 -8.
 	if game == "kaiba": _text_width = 322 # 467ad0: 368 - 15*2 - 8; texto resta otros8.
 	var plain := DialogText.strip_marks(_text)
-	var size := font.get_multiline_string_size(plain, HORIZONTAL_ALIGNMENT_CENTER, _text_width, FONT_SIZE)
-	_text_height = ceili(size.y / font.get_height(FONT_SIZE)) * LINE if plain != "" else 0
+	var size := font.get_multiline_string_size(plain, HORIZONTAL_ALIGNMENT_CENTER, _text_width, font_size)
+	_text_height = ceili(size.y / font.get_height(font_size)) * line_step if plain != "" else 0
 	# 0x465840: alto redondeado a multiplos de 13; extra por tipo (0x432240 +100, 0x432400 +50,
 	# 0x432570 y 0x4326a0 +40) y los botones debajo del texto.
 	var extra: int = {0: 40, 1: 40, 6: 100, 7: 50, 8: 40, 9: 40}.get(type, 0)
@@ -666,11 +668,12 @@ func _draw_kaiba() -> void:
 
 
 func _draw_text(font: Font, text: String, at: Vector2, width: float) -> void:
-	var base := at + Vector2(0, font.get_ascent(FONT_SIZE))
+	var font_size := JOEY_OPTION_FONT_SIZE if game in ["kaiba", "joey"] else FONT_SIZE
+	var base := at + Vector2(0, font.get_ascent(font_size))
 	var plain := DialogText.strip_marks(text)
-	draw_multiline_string(font, base + Vector2(1, 1), plain, HORIZONTAL_ALIGNMENT_CENTER, width, FONT_SIZE, -1, Color(0, 0, 0, 0.8))
+	draw_multiline_string(font, base + Vector2(1, 1), plain, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, -1, Color(0, 0, 0, 0.8))
 	if plain == text:
-		draw_multiline_string(font, base, text, HORIZONTAL_ALIGNMENT_CENTER, width, FONT_SIZE, -1, Color(1, 1, 1))
+		draw_multiline_string(font, base, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, -1, Color(1, 1, 1))
 		return
 	# 5415c0: marcas @n como etiquetas de color. Mismo corte de lineas que el texto plano; cada
 	# linea se centra y se dibuja por tramos de color.
@@ -679,20 +682,20 @@ func _draw_text(font: Font, text: String, at: Vector2, width: float) -> void:
 		for c in String(run[0]).length():
 			colors.append(run[1])
 	var paragraph := TextParagraph.new()
-	paragraph.add_string(plain, font, FONT_SIZE)
+	paragraph.add_string(plain, font, font_size)
 	paragraph.width = width
 	for line in paragraph.get_line_count():
 		var span := paragraph.get_line_range(line)
-		var x := base.x + (width - font.get_string_size(plain.substr(span.x, span.y - span.x).strip_edges(false, true), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x) / 2.0
-		var y := base.y + line * font.get_height(FONT_SIZE)
+		var x := base.x + (width - font.get_string_size(plain.substr(span.x, span.y - span.x).strip_edges(false, true), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) / 2.0
+		var y := base.y + line * font.get_height(font_size)
 		var from := span.x
 		while from < span.y:
 			var to := from + 1
 			while to < span.y and colors[to] == colors[from]:
 				to += 1
 			var piece := plain.substr(from, to - from)
-			draw_string(font, Vector2(x, y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, colors[from])
-			x += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+			draw_string(font, Vector2(x, y), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colors[from])
+			x += font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			from = to
 
 
