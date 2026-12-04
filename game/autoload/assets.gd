@@ -153,10 +153,16 @@ func texture(rel_path: String) -> Texture2D:
 		if image == null:
 			push_error("No se pudo cargar %s" % path)
 			return null
+		# Detecta en C++ si el recurso usa color clave binario (alfa 0/255) para aplicar
+		# reconstrucción vectorial de bordes solo donde corresponde (nunca en alfa suave 8-bit).
+		var is_keyed := image.detect_alpha() == Image.ALPHA_BIT
 		# Equivale a la opcion de importacion fix_alpha_border: evita que el color clave que
 		# queda bajo los pixeles transparentes "sangre" al escalar con filtrado.
 		image.fix_alpha_edges()
-		_textures[path] = ImageTexture.create_from_image(image)
+		var tex := ImageTexture.create_from_image(image)
+		if is_keyed:
+			tex.set_meta("keyed_alpha", true)
+		_textures[path] = tex
 	return _textures[path]
 
 

@@ -227,20 +227,60 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _sync_locked() -> bool:
+	return CloudSync.blocks_game_entry()
+
+
 func _apply() -> void:
+	var locked := _sync_locked()
 	var pulse := 1.0 + 0.03 * sin(_time * 3.0)
 	for i in _logos.size():
-		var e := _emphasis[i]
+		var e := 0.0 if locked else _emphasis[i]
 		var s := lerpf(IDLE_SCALE, SELECTED_SCALE * pulse, e)
 		_logos[i].scale = Vector2.ONE * _fit[i] * s
-		_logos[i].modulate = DIM.lerp(Color.WHITE, e)
-	_halo.modulate.a = 0.75 + 0.25 * sin(_time * 3.0)
+		_logos[i].modulate = Color(0.28, 0.28, 0.34, 0.72) if locked else DIM.lerp(Color.WHITE, e)
+	_halo.modulate.a = 0.0 if locked else (0.75 + 0.25 * sin(_time * 3.0))
+	if not _leaving:
+		_continue_duel.modulate.a = 0.45 if locked else 1.0
 
 
 func _draw() -> void:
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(_screen.x, 0), _screen, Vector2(0, _screen.y)]),
 			PackedColorArray([BG_TOP, BG_TOP, BG_BOTTOM, BG_BOTTOM]))
 	_draw_title()
+	if _sync_locked():
+		_draw_sync_banner()
+
+
+func _sync_banner_text() -> String:
+	var spanish := Assets.lang == "s"
+	var dots := ".".repeat(int(fmod(_time * 2.5, 3.0)) + 1)
+	match CloudSync.state:
+		"syncing":
+			return ("Sincronizando con Google Drive" if spanish else "Syncing with Google Drive") + dots
+		"conflict":
+			return "Conflicto de partida en Drive" if spanish else "Drive save conflict"
+		"error":
+			return "Sin conexión con Drive · Toca el icono de nube" if spanish else "Drive sync error · Tap the cloud icon"
+		"linking":
+			return ("Vinculando con Google Drive" if spanish else "Linking Google Drive") + dots
+		_:
+			return ("Sincronizando" if spanish else "Syncing") + dots
+
+
+func _draw_sync_banner() -> void:
+	var label := _sync_banner_text()
+	var font_size := 17
+	var text_size := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var pad := Vector2(22, 10)
+	var box_size := Vector2(text_size.x + pad.x * 2.0, text_size.y + pad.y * 2.0)
+	var center_y := _origin.y + (296.0 if _continue_duel.visible else 252.0)
+	var rect := Rect2(Vector2((_screen.x - box_size.x) / 2.0, center_y - box_size.y / 2.0), box_size)
+	draw_rect(rect, Color(0.06, 0.045, 0.09, 0.94), true)
+	draw_rect(rect, GOLD, false, 1.5)
+	var text_y := rect.position.y + (box_size.y + _font.get_ascent(font_size) - _font.get_descent(font_size)) / 2.0
+	draw_string(_font, Vector2(rect.position.x + pad.x, text_y), label,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, GOLD_LIGHT)
 
 
 ## Titulo dorado con contorno, sombra, brillo que recorre las letras y filete decorativo.
@@ -277,6 +317,8 @@ func _draw_title() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _sync_locked() and CloudSync.state == "syncing":
+		return
 	if event.is_action_pressed("ui_left"):
 		_move(-1)
 	elif event.is_action_pressed("ui_right"):

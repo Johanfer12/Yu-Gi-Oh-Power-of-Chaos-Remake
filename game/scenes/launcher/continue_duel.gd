@@ -23,7 +23,7 @@ func _ready() -> void:
 	add_child(_discard)
 	# Drive puede traer el duelo de otro dispositivo o retirarlo si allí terminó.
 	CloudSync.files_replaced.connect(_reload_saved)
-	if Paths.has_data():
+	if Paths.has_data() and CloudSync.needs_launcher_sync():
 		CloudSync.sync_now(true)
 
 

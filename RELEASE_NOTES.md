@@ -4,6 +4,11 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.58
+
+- **Crisper sprite edges and wider coverage.** Upgraded the color-keyed edge shader to C0-continuous MLAA reconstruction with Catmull-Rom anti-ringing sharpening, and enabled automatic binary-alpha detection across duel phase banners, LAN messages, portraits, results, and title art (preserving 8-bit alpha and nearest-neighbor sprites).
+- **Google Drive launcher sync.** Both PC and Android launchers now display a syncing banner and lock game selection until the initial Drive check completes, and avoid redundant Drive re-syncs or uploads when returning from a game or saving unchanged data.
+
 ## v0.1.0-alpha.57
 
 - **Joey: Fusion, chains, banish, dice, coins and Ground Collapse.** Joey now plays the full Fusion animation and audio, Chain Link icons, Banish exclusion effects, and lets you select empty Monster Zones for Ground Collapse. Also fixed dice and coin visuals/audio, command queue execution when opening dialogs such as Time Wizard, and Special Summon RNG parity.

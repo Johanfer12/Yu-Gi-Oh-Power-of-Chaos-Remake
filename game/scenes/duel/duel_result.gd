@@ -676,6 +676,8 @@ func _sprite(tex: Texture2D, rect: Rect2, alpha: float, mat: Material) -> void:
 	s.scale = rect.size / tex.get_size()
 	s.modulate.a = alpha
 	s.material = mat
+	if mat == null:
+		preload("res://scenes/duel/keyed_edge.gd").apply_if_keyed(s, tex)
 	add_child(s)
 
 

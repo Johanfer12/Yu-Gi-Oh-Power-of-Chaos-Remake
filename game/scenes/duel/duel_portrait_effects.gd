@@ -564,6 +564,7 @@ static func _sprite(owner: Node2D, game: String, name: String, position: Vector2
 	var sprite := Sprite2D.new()
 	sprite.centered = false
 	sprite.texture = Assets.texture(path)
+	preload("res://scenes/duel/keyed_edge.gd").apply_if_keyed(sprite)
 	sprite.position = position
 	owner.add_child(sprite)
 	return sprite

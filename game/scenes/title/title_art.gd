@@ -54,5 +54,6 @@ static func _add(parent: Node2D, tex: Texture2D, pos: Vector2) -> Sprite2D:
 	s.texture = tex
 	s.centered = false
 	s.position = pos
+	preload("res://scenes/duel/keyed_edge.gd").apply_if_keyed(s, tex)
 	parent.add_child(s)
 	return s

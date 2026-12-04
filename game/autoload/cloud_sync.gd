@@ -145,6 +145,14 @@ func blocks_game_entry() -> bool:
 	return _busy or state == "linking" or (linked() and (state != "idle" or not _entry_sync_complete))
 
 
+## Evita resincronizar al volver de un juego al selector si la sesión ya sincronizó al arrancar
+## y no hay subidas en curso, temporizador pendiente, error ni cambios remotos aplazados.
+func needs_launcher_sync() -> bool:
+	if _unlinking or not linked() or not available() or state in ["linking", "conflict"]:
+		return false
+	return not _entry_sync_complete or _busy or not _upload_timer.is_stopped() or state != "idle" or _notice == PENDING
+
+
 func _notification(what: int) -> void:
 	# Android puede cerrar la app en segundo plano: no esperar al temporizador. También sube
 	# el duelo en curso, que se guarda en cada jugada sin pasar por SaveData.
@@ -154,8 +162,13 @@ func _notification(what: int) -> void:
 
 
 func _on_saved() -> void:
-	if linked() and state != "linking":
-		_upload_timer.start(upload_delay)
+	if not linked() or state == "linking":
+		return
+	var local_md5 := FileAccess.get_md5(SaveData.path()) if FileAccess.file_exists(SaveData.path()) else ""
+	var synced_md5 := str(_sync.get("local_md5", ""))
+	if local_md5 != "" and synced_md5 != "" and local_md5 == synced_md5:
+		return
+	_upload_timer.start(upload_delay)
 
 
 # --- vinculacion ---------------------------------------------------------------------------

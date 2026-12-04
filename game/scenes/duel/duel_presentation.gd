@@ -1806,6 +1806,7 @@ func _asset(name: String, center: Vector2, scale_factor: float = 1.0, alpha: flo
 	if name in ["atk_icon", "atk_icon2"] or (folder == "exodia" and name == "exo_ball"):
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if KeyedEdge.wants(name): KeyedEdge.apply(sprite)
+	else: KeyedEdge.apply_if_keyed(sprite)
 	sprite.position = center
 	sprite.scale = Vector2.ONE * maxf(0.001, scale_factor)
 	sprite.modulate.a = clampf(alpha, 0, 1)
