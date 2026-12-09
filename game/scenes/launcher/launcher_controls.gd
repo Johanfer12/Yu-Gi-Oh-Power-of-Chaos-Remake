@@ -352,14 +352,14 @@ func _confirm_reset() -> void:
 	_reset_result.popup_centered()
 
 
-## Un conflicto surgido al volver al selector se pregunta en cuanto aparece.
+## Abre el diálogo de Drive desde el selector.
 func open_cloud_dialog() -> void:
 	if not _cloud_dialog.visible:
 		_cloud_dialog.popup_centered()
 
 
 func _cloud_changed() -> void:
-	if CloudSync.state == "conflict" and not _cloud_dialog.visible and not _reset_dialog.visible and not _reset_result.visible:
+	if (CloudSync.state == "conflict" or CloudSync.can_play_offline()) and not _cloud_dialog.visible and not _reset_dialog.visible and not _reset_result.visible:
 		_cloud_dialog.popup_centered()
 
 
@@ -500,8 +500,9 @@ func _draw_tooltip() -> void:
 
 ## Punto de estado de Drive: gris sin vincular, verde al dia, oro trabajando, rojo error o conflicto.
 func _cloud_dot() -> Color:
+	var status := "off" if CloudSync.offline_for_session else CloudSync.state
 	return {"off": Color(0.45, 0.42, 0.38), "idle": Color(0.35, 0.8, 0.4), "syncing": GOLD,
-		"linking": GOLD}.get(CloudSync.state, Color(0.9, 0.3, 0.25))
+		"linking": GOLD}.get(status, Color(0.9, 0.3, 0.25))
 
 
 ## Medallon dorado: sombra, aro de oro con bisel y brillo superior, fondo de piedra oscura.

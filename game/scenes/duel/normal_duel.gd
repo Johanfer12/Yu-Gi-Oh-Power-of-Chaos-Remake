@@ -38,6 +38,7 @@ const Checkpoint := preload("res://scenes/duel/duel_checkpoint.gd")
 var checkpoint_enabled := false
 var checkpoint_to_resume := {}
 var _checkpoint_image := PackedByteArray()
+var _checkpoint_write_failed := false
 var _checkpoint_signature := []
 
 
@@ -215,7 +216,7 @@ func _notification(what: int) -> void:
 		_save_checkpoint(true)
 
 
-func _save_checkpoint(force := false) -> void:
+func _save_checkpoint(retry_failed := false) -> void:
 	if not checkpoint_enabled or _finished or _visual == null or Game._screen != self:
 		return
 	if not _waiting_for_player() or not _duel.list_open.is_empty() or not _duel.dialog_open.is_empty() \
@@ -227,13 +228,12 @@ func _save_checkpoint(force := false) -> void:
 	if 0 in lp:
 		return
 	var signature := [_duel.executed, _duel.m.u16(0xa133f0), _duel.m.u16(0xa133f2), _ph_phase, lp]
-	if force or signature != _checkpoint_signature:
+	if signature != _checkpoint_signature or (retry_failed and _checkpoint_write_failed):
 		var err := Checkpoint.save(self)
-		if err == OK:
-			_checkpoint_signature = signature
-		else:
+		_checkpoint_signature = signature
+		_checkpoint_write_failed = err != OK
+		if _checkpoint_write_failed:
 			push_warning("Duel checkpoint: " + error_string(err))
-			_checkpoint_signature = signature
 
 func _process(_delta: float) -> void:
 	if _duel == null:

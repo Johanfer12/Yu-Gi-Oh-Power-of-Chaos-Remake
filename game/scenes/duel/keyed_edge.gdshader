@@ -7,6 +7,8 @@ shader_type canvas_item;
 // - Usa TEXTURE directamente en fragment() (sin pasarlo como parámetro sampler2D) para evitar
 //   avisos del compilador dummy de Godot en modo headless.
 // - COLOR en fragment() ya trae la textura multiplicada: se usa el del vértice (modulate).
+// Las texturas con alfa continuo conservan su cobertura original.
+uniform bool preserve_soft_alpha = false;
 varying vec4 tint;
 
 void vertex() {
@@ -76,19 +78,19 @@ void fragment() {
 	for (int j = 0; j < 4; j++) {
 		for (int i = 0; i < 4; i++) {
 			vec4 c = texelFetch(TEXTURE, clamp(base + ivec2(i - 1, j - 1), ivec2(0), hi), 0);
-			float a_bin = c.a > 0.5 ? 1.0 : 0.0;
+			float coverage = preserve_soft_alpha ? c.a : (c.a > 0.5 ? 1.0 : 0.0);
 			vec2 dv = vec2(float(i - 1) - f.x, float(j - 1) - f.y);
-			float ws = exp(-dot(dv, dv) * 0.6) * a_bin;
+			float ws = exp(-dot(dv, dv) * 0.6) * coverage;
 			spread += c.rgb * ws;
 			w_spread += ws;
-			float wc = cx[i] * cy[j] * a_bin;
+			float wc = cx[i] * cy[j] * coverage;
 			rgb_cr += c.rgb * wc;
 			w_cr += wc;
 			if (i >= 1 && i <= 2 && j >= 1 && j <= 2) {
-				float wb = (i == 1 ? 1.0 - f.x : f.x) * (j == 1 ? 1.0 - f.y : f.y) * a_bin;
+				float wb = (i == 1 ? 1.0 - f.x : f.x) * (j == 1 ? 1.0 - f.y : f.y) * coverage;
 				rgb_bi += c.rgb * wb;
 				w_bi += wb;
-				if (a_bin > 0.5) {
+				if (coverage > 0.0) {
 					min_c = min(min_c, c.rgb);
 					max_c = max(max_c, c.rgb);
 					has_center = true;
@@ -120,7 +122,9 @@ void fragment() {
 	}
 
 	float alpha = 0.0;
-	if (sum3 < 0.5) {
+	if (preserve_soft_alpha) {
+		alpha = texture(TEXTURE, UV).a;
+	} else if (sum3 < 0.5) {
 		alpha = 0.0;
 	} else if (sum3 > 8.5) {
 		alpha = 1.0;

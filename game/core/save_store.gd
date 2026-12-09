@@ -83,8 +83,10 @@ static func write_save(path: String, value: Dictionary) -> Error:
 			err = preserve(candidate)
 			if err != OK:
 				return err
-	var temporary := path + ".tmp"
 	var serialized := JSON.stringify(value, "\t")
+	if FileAccess.get_file_as_string(path) == serialized:
+		return OK
+	var temporary := path + ".tmp"
 	err = write_text(temporary, serialized)
 	if err != OK:
 		return err

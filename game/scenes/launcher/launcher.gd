@@ -278,7 +278,7 @@ func _process(delta: float) -> void:
 
 
 func _sync_locked() -> bool:
-	return not import_mode and CloudSync.blocks_game_entry()
+	return CloudSync.blocks_game_entry() and Paths.has_data()
 
 
 func _apply() -> void:
@@ -337,7 +337,8 @@ func _draw_sync_banner() -> void:
 	var text_size := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var pad := Vector2(22, 10)
 	var box_size := Vector2(text_size.x + pad.x * 2.0, text_size.y + pad.y * 2.0)
-	var center_y := _origin.y + (475.0 if _continue_duel.visible else 252.0)
+	var offset := 206.0 if import_mode else (475.0 if _continue_duel.visible else 252.0)
+	var center_y := _origin.y + offset
 	var rect := Rect2(Vector2((_screen.x - box_size.x) / 2.0, center_y - box_size.y / 2.0), box_size)
 	draw_rect(rect, Color(0.06, 0.045, 0.09, 0.94), true)
 	draw_rect(rect, GOLD, false, 1.5)

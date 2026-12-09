@@ -4,6 +4,12 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.59
+
+- **Joey: The Flute of Summoning Dragon.** After the Flute's prompt, you can now pick the Dragon in your hand and Special Summon it, with the mouse or with touch controls in Hold and Menu modes (issue #41).
+- **Google Drive sync.** The launcher only syncs when it starts. If the first check fails or takes longer than 12 seconds, you can retry or **Play offline** with your local save for that session. Returning from a game or moving Android to the background no longer starts a sync.
+- **Kaiba title logo.** The Kaiba title logo is drawn with smooth edges while keeping its original soft transparency.
+
 ## v0.1.0-alpha.58
 
 - **Crisper sprite edges and wider coverage.** Upgraded the color-keyed edge shader to C0-continuous MLAA reconstruction with Catmull-Rom anti-ringing sharpening, and enabled automatic binary-alpha detection across duel phase banners, LAN messages, portraits, results, and title art (preserving 8-bit alpha and nearest-neighbor sprites).
