@@ -381,7 +381,7 @@ static func _coin(owner: Node2D, event: Dictionary, frame: int) -> void:
 			if reflection:
 				if _reflection_shader == null:
 					_reflection_shader = Shader.new()
-					_reflection_shader.code = "shader_type canvas_item; uniform sampler2D shine; uniform float shift; void fragment(){ vec4 tint=COLOR; float mask=texture(TEXTURE,UV).b; float x=(UV.x*40.0-shift)/69.0; vec3 fill=texture(shine,vec2(clamp(x,0.0,1.0),UV.y)).rgb; float inside=step(0.0,x)*step(x,1.0); COLOR=vec4(fill*tint.rgb,mask*tint.a*inside); }"
+					_reflection_shader.code = "shader_type canvas_item; render_mode blend_add; uniform sampler2D shine; uniform float shift; void fragment(){ float mask=texture(TEXTURE,UV).b; float x=(UV.x*40.0-shift)/69.0; vec3 fill=texture(shine,vec2(clamp(x,0.0,1.0),UV.y)).rgb; float inside=step(0.0,x)*step(x,1.0); COLOR=vec4(fill,mask*COLOR.a*inside); }"
 				var material := ShaderMaterial.new()
 				material.shader = _reflection_shader
 				material.set_shader_parameter("shine", _texture(owner,"coin_ref"))

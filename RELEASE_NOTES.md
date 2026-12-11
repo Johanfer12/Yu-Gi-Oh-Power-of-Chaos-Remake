@@ -4,6 +4,11 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-alpha.60
+
+- **Match continuation between duels.** Closing the app in the Side Deck Card Swap editor (or during Rock-Paper-Scissors) between match duels now preserves the match checkpoint, showing **Continue (Match)** with the current score in the launcher so you can resume right where you left off (issue #42).
+- **Coin toss glint visual fix.** Fixed the reflection shader on successful coin tosses (such as Barrel Dragon) to use additive white blending instead of darkening and tinting the coin blue (issue #42).
+
 ## v0.1.0-alpha.59
 
 - **Joey: The Flute of Summoning Dragon.** After the Flute's prompt, you can now pick the Dragon in your hand and Special Summon it, with the mouse or with touch controls in Hold and Menu modes (issue #41).

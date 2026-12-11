@@ -387,13 +387,18 @@ func make_replay() -> Ydr:
 func _start_result() -> void:
 	if _result != null or not _duel.unported_calls.is_empty() or _duel.winner() == 0:
 		return
-	if checkpoint_enabled:
-		var err := Checkpoint.Store.clear(Paths.save_dir)
-		if err != OK:
-			push_warning("Duel checkpoint: " + error_string(err))
 	var winner := _duel.winner()
 	# 0x53d9d0 -> 0x437440: resultado del duelo y, en match, el global.
 	Game.record_duel_result(winner)
+	if checkpoint_enabled:
+		var err: Error
+		if Game.duel_mode == 1 and Game.match_outcome == 0:
+			err = Checkpoint.Store.write_match_stage(Paths.save_dir, game, "swap",
+				[Game.duel_mode, Game.match_duel, Game.match_results.duplicate(), Game.match_outcome, Game.rival_deck])
+		else:
+			err = Checkpoint.Store.clear(Paths.save_dir)
+		if err != OK:
+			push_warning("Duel checkpoint: " + error_string(err))
 	# 0x435410: el cartel pasa a la escena de resultado (que lo encoge si gana; en match,
 	# siempre, junto al tablero).
 	if winner == 1 or Game.duel_mode == 1:

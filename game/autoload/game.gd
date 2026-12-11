@@ -40,6 +40,7 @@ var _screen_replay_frame := 0
 var _screen_host: Node
 var _scene_wipe: Node
 const SCENE_WIPE := preload("res://core/scene_wipe.gd")
+const CheckpointStore := preload("res://core/duel_checkpoint_store.gd")
 ## Contador global por vuelta del bucle principal (NativeClock.HZ): Yugi40c140(5aed18), Kaiba40c370(5b1d38).
 ## Persiste entre escenas; los titulos/tutoriales lo reinician en sus puntos nativos.
 var native_tick := 0
@@ -324,10 +325,21 @@ func resume_duel(saved: Dictionary) -> void:
 		return
 	duel_mode = saved.match[0]
 	match_duel = saved.match[1]
-	match_results = saved.match[2]
+	match_results = saved.match[2].duplicate()
 	match_outcome = saved.match[3]
 	rival_deck = saved.match[4]
 	joey_demo = false
+	var stage: String = str(saved.get("stage", ""))
+	if stage == "swap":
+		if game == "joey":
+			SaveData.init_joey_progress()
+		continue_match(game)
+		return
+	if stage == "janken":
+		if game == "joey":
+			SaveData.init_joey_progress()
+		open_janken(game)
+		return
 	_show_normal_duel(game, saved.options, true, saved)
 
 
@@ -473,6 +485,11 @@ func continue_match(game: String) -> void:
 ## escena 7 (piedra-papel-tijera, que en match elige el perdedor).
 func after_swap(game: String) -> void:
 	match_duel += 1
+	if duel_mode == 1 and match_outcome == 0 and CheckpointStore.exists(Paths.save_dir):
+		var err := CheckpointStore.write_match_stage(Paths.save_dir, game, "janken",
+			[duel_mode, match_duel, match_results.duplicate(), match_outcome, rival_deck])
+		if err != OK:
+			push_warning("Duel checkpoint: " + error_string(err))
 	open_janken(game)
 
 

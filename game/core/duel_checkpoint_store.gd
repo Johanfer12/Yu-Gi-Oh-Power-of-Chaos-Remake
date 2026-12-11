@@ -40,7 +40,25 @@ static func read(directory: String) -> Dictionary:
 	if not lp is Array or lp.size() != 2 or not match_state is Array or match_state.size() != 5 \
 			or not value.get("initial") is bool:
 		return {}
+	var stage: Variant = value.get("stage", "")
+	if not stage is String or stage not in ["", "swap", "janken"]:
+		return {}
+	if stage != "":
+		var results: Variant = match_state[2]
+		if int(match_state[0]) != 1 or int(match_state[1]) not in [1, 2, 3] \
+				or not results is Array or results.size() != 3 or int(match_state[3]) != 0:
+			return {}
 	return value
+
+
+static func write_match_stage(directory: String, game: String, stage: String, match_state: Array) -> Error:
+	return write(directory, {
+		"game": game,
+		"lp": [8000, 8000],
+		"match": match_state,
+		"initial": true,
+		"stage": stage,
+	})
 
 
 static func write(directory: String, value: Dictionary) -> Error:
