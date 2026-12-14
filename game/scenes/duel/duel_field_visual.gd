@@ -188,6 +188,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 static func _sprite(owner: Node2D, texture: Texture2D, factor: float, alpha: float) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = texture
+	preload("res://scenes/duel/keyed_edge.gd").apply_if_keyed(sprite, texture)
 	sprite.position = Vector2(525, 300)
 	sprite.scale = Vector2.ONE * factor
 	sprite.modulate.a = clampf(alpha, 0, 1)

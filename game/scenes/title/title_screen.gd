@@ -444,6 +444,7 @@ func _retail_tick() -> void:
 				if _options_to == "options":
 					_phase = "options"
 					_menu_root.visible = false
+					_options.on_open()
 					_options.alpha = 1.0
 					_options._mouse = _mouse
 					_options._warp(_options.last_index())
@@ -702,8 +703,8 @@ func _duel_deck_ready() -> bool:
 func _acknowledge_joey_level() -> void:
 	if game != "joey": return
 	var stats: Dictionary = SaveData.data.get("stats", {}).get("joey", {})
-	if int(stats.get("shown_level", stats.get("level", 1))) != int(stats.get("level", 1)):
-		stats["shown_level"] = int(stats.get("level", 1)) & 255
+	if int(stats.get("shown_level", stats.get("level", 0))) != int(stats.get("level", 0)):
+		stats["shown_level"] = int(stats.get("level", 0)) & 255
 		SaveData.save()
 
 

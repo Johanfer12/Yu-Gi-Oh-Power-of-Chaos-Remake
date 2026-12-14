@@ -23,10 +23,16 @@ func _refresh() -> void:
 	var spanish := Assets.lang == "s"
 	get_ok_button().text = "Cerrar" if spanish else "Close"
 	var lines := PackedStringArray()
+	var localized_detail := CloudSync.detail.split(" / ", true, 1)
+	var detail := localized_detail[1] if not spanish and localized_detail.size() > 1 else localized_detail[0]
 	if not CloudSync.available():
 		lines.append("Google Drive no está disponible en esta versión." if spanish
 				else "Google Drive is unavailable in this build.")
 		if CloudSync.linked():
+			if CloudSync.can_play_offline():
+				lines.append("Puedes jugar con la partida guardada en este dispositivo." if spanish
+						else "You can play using the save on this device.")
+				_add("Jugar sin conexión" if spanish else "Play offline", "offline")
 			_add("Desconectar" if spanish else "Disconnect", "unlink")
 	else:
 		match CloudSync.state:
@@ -68,17 +74,24 @@ func _refresh() -> void:
 					"syncing":
 						lines.append("Sincronizando…" if spanish else "Syncing…")
 					"error":
-						lines.append(("Error: " if spanish else "Error: ") + CloudSync.detail)
+						lines.append("Error: " + detail)
 					_:
-						lines.append(("Conectado. Última sincronización: %s" if spanish else "Connected. Last sync: %s")
-								% (_date(CloudSync.last_sync) if CloudSync.last_sync > 0 else ("nunca" if spanish else "never")))
+						if CloudSync.offline_for_session:
+							lines.append("Jugando sin conexión durante esta sesión." if spanish else "Playing offline for this session.")
+						else:
+							lines.append(("Conectado. Última sincronización: %s" if spanish else "Connected. Last sync: %s")
+									% (_date(CloudSync.last_sync) if CloudSync.last_sync > 0 else ("nunca" if spanish else "never")))
 						if CloudSync.detail != "":
-							lines.append(CloudSync.detail)
+							lines.append(detail)
+				if CloudSync.can_play_offline():
+					lines.append("Puedes jugar con la partida guardada en este dispositivo." if spanish
+							else "You can play using the save on this device.")
+					_add("Jugar sin conexión" if spanish else "Play offline", "offline")
 				if CloudSync.state != "syncing":
 					_add("Sincronizar ahora" if spanish else "Sync now", "sync")
 					_add("Desconectar" if spanish else "Disconnect", "unlink")
 		if CloudSync.state == "off" and CloudSync.detail != "":
-			lines.append(CloudSync.detail)
+			lines.append(detail)
 	dialog_text = "\n".join(lines)
 	reset_size()
 
@@ -96,7 +109,11 @@ func _action(action: StringName) -> void:
 		"cancel":
 			CloudSync.cancel_link()
 		"sync":
-			CloudSync.sync_now(true)
+			CloudSync.retry_entry_sync()
+		"offline":
+			CloudSync.play_offline()
+			if CloudSync.offline_for_session:
+				hide()
 		"unlink":
 			CloudSync.unlink()
 		"local", "remote":

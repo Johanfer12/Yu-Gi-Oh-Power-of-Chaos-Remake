@@ -32,8 +32,8 @@ static func hand(p: int, i: int, count: int, raised: bool = false) -> Vector2:
 	if count > 1: x += (span * i / (count - 1)) * (1 if p == 0 else -1)
 	return Vector2(x, (600 if p == 0 else 0) + (-32 if p == 0 else 32) * int(raised))
 
-static func location(p: int, loc: int, i: int = 0, count: int = 1) -> Vector2:
-	if loc < 11: return zone(p, loc + i if loc in [0, 5] else loc)
+static func location(p: int, loc: int, i: int = 0, count: int = 1, game := "") -> Vector2:
+	if loc < 11: return zone(p, loc + i if loc in [0, 5] else loc, game)
 	if loc == 11: return hand(p, i, count)
 	if loc == 12: return Vector2(290, 460) if p == 0 else Vector2(760, 140)
 	if loc == 13: return DECK[p]
@@ -41,6 +41,6 @@ static func location(p: int, loc: int, i: int = 0, count: int = 1) -> Vector2:
 	if loc == 15: return Vector2(760, 298) if p == 0 else Vector2(290, 302)
 	return Vector2(525, 300)
 
-static func packed(value: int, duel: Duel) -> Vector2:
+static func packed(value: int, duel: Duel, game := "") -> Vector2:
 	var p := value & 1
-	return location(p, (value >> 1) & 15, (value >> 5) & 511, duel.m.u8(DuelMem.pl(p) + 2))
+	return location(p, (value >> 1) & 15, (value >> 5) & 511, duel.m.u8(DuelMem.pl(p) + 2), game)

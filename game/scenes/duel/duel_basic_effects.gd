@@ -4,6 +4,7 @@ const Math = preload("res://scenes/duel/duel_visual_math.gd")
 const Geometry = preload("res://scenes/duel/duel_geometry.gd")
 const Portrait = preload("res://scenes/duel/duel_portrait_effects.gd")
 const RegionBatch = preload("res://scenes/duel/duel_region_batch.gd")
+const KeyedEdge = preload("res://scenes/duel/keyed_edge.gd")
 static var _white_card: Shader
 static var _attacks: Dictionary = {}
 static var _break_noise := PackedInt32Array()
@@ -59,6 +60,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 			# aleatoriedad del duelo (traza Frida 2026-10-08: 2088 llamadas desde 52386c). El
 			# motor espera a la animacion, de modo que consumirlas al preparar el efecto deja el
 			# generador igual que repartirlas tick a tick (suponiendo que no se salten dibujos).
+			var rng: MsvcRand = duel.engine.rng if (duel is JoeyPresentationAdapter and duel.engine != null) else duel.rng
 			var jitters: Array = []
 			for tick in 41:
 				var offsets := PackedInt32Array()
@@ -68,7 +70,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 					for row in image.get_height():
 						var offset := 0
 						if width > 0:
-							offset = duel.rng.rand() % width - width / 2
+							offset = rng.rand() % width - width / 2
 						offsets.append(offset)
 				jitters.append(offsets)
 			d["special_jitters"] = jitters
@@ -117,7 +119,7 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 		if d.get("native_activation", false):
 			# 450260 recibe el objeto visual; la zona lógica puede estar ya retirada.
 			exists = true
-			d["center"] = Geometry.location(p, loc, slot, duel.m.u8(DuelMem.pl(p) + 2))
+			d["center"] = Geometry.location(p, loc, slot, duel.m.u8(DuelMem.pl(p) + 2), str(d.get("game", "")))
 			if loc == 11:
 				d["hand_slot"] = slot
 				d["effect_size"] = Geometry.HAND_SIZE
@@ -232,6 +234,13 @@ static func timings(event: Dictionary) -> int:
 static func render(owner: Node2D, event: Dictionary, frame: int) -> bool:
 	match event.get("mode", ""):
 		"joey_hand_shuffle", "joey_field_shuffle": _joey_shuffle(owner, event, frame)
+		"joey_exodia_piece":
+			# 4538d0/4538f0: counter += 8, vertical motion of counter/4 and alpha 255-counter.
+			var p := int(event.p)
+			var center: Vector2 = event.center
+			center.y += 0.5 + (2 * frame if p == 1 else -2 * frame)
+			var piece := _card(owner, event, center, Geometry.HAND_SIZE, 255 - frame * 8, p * 256, event.face)
+			if piece != null: piece.set_meta("blend_key", ["exodia-piece", p, event.slot])
 		"pile_top":
 			# 43c730 -> 43c870 state7: +32 per tick, commit at256.
 			# 43c980 slides the selected card out and back; draw order flips at128.
@@ -568,6 +577,7 @@ static func _damage_number(owner: Node2D, amount: int, center: Vector2, progress
 		digit.centered = false
 		digit.region_enabled = true
 		digit.region_rect = Rect2(glyph * width, 0, width, height)
+		KeyedEdge.apply(digit)
 		digit.position = Vector2(right, y)
 		owner.add_child(digit)
 

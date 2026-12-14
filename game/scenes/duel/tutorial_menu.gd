@@ -80,7 +80,8 @@ func _image(layout: Layout, index: int, pos: Vector2) -> void:
 	draw_texture(Assets.texture(DIR + layout.resource(index)), pos)
 
 func _activate() -> void:
-	if selected < 0 or ticks <= 15 or _overlay.busy(): return
+	# 4696aa: sólo bloquea por la entrada del retrato (+0xb4), no por el globo de ayuda.
+	if selected < 0 or ticks <= 15 or (selected < 4 and _overlay.counter != 256): return
 	Audio.stop_music()
 	if selected == 4:
 		Game.open_title("yugi", "tutorial")

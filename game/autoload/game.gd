@@ -40,6 +40,7 @@ var _screen_replay_frame := 0
 var _screen_host: Node
 var _scene_wipe: Node
 const SCENE_WIPE := preload("res://core/scene_wipe.gd")
+const CheckpointStore := preload("res://core/duel_checkpoint_store.gd")
 ## Contador global por vuelta del bucle principal (NativeClock.HZ): Yugi40c140(5aed18), Kaiba40c370(5b1d38).
 ## Persiste entre escenas; los titulos/tutoriales lo reinician en sus puntos nativos.
 var native_tick := 0
@@ -272,6 +273,8 @@ func open_ending(game: String, mode := "credits") -> void:
 
 func open_deck_editor(game: String) -> void:
 	current_game = game
+	if game == "joey":
+		SaveData.init_joey_progress()
 	goto(load("res://scenes/deck_editor/deck_editor.gd").new(game))
 
 
@@ -322,10 +325,21 @@ func resume_duel(saved: Dictionary) -> void:
 		return
 	duel_mode = saved.match[0]
 	match_duel = saved.match[1]
-	match_results = saved.match[2]
+	match_results = saved.match[2].duplicate()
 	match_outcome = saved.match[3]
 	rival_deck = saved.match[4]
 	joey_demo = false
+	var stage: String = str(saved.get("stage", ""))
+	if stage == "swap":
+		if game == "joey":
+			SaveData.init_joey_progress()
+		continue_match(game)
+		return
+	if stage == "janken":
+		if game == "joey":
+			SaveData.init_joey_progress()
+		open_janken(game)
+		return
 	_show_normal_duel(game, saved.options, true, saved)
 
 
@@ -413,6 +427,8 @@ func open_lan(game: String) -> void:
 	current_game = game
 	var scene: Node2D = load("res://scenes/lan/lan_connect.gd").new(game)
 	scene.finished.connect(func(next: String) -> void:
+		if game == "joey":
+			SaveData.init_joey_progress()
 		if next == "janken":
 			match_duel = 1
 			match_results = [0, 0, 0]
@@ -469,6 +485,11 @@ func continue_match(game: String) -> void:
 ## escena 7 (piedra-papel-tijera, que en match elige el perdedor).
 func after_swap(game: String) -> void:
 	match_duel += 1
+	if duel_mode == 1 and match_outcome == 0 and CheckpointStore.exists(Paths.save_dir):
+		var err := CheckpointStore.write_match_stage(Paths.save_dir, game, "janken",
+			[duel_mode, match_duel, match_results.duplicate(), match_outcome, rival_deck])
+		if err != OK:
+			push_warning("Duel checkpoint: " + error_string(err))
 	open_janken(game)
 
 
@@ -488,7 +509,7 @@ func choose_rival_deck(game: String) -> String:
 	if game == "kaiba":
 		return RivalDeckChoice.kaiba(pct, last, run, has_previous_cards(game), func(): return UiRandom.draw())
 	if game == "joey":
-		return RivalDeckChoice.joey(int(stats.get("level", 1)) & 255, joey_full_cards(), func(): return UiRandom.draw())
+		return RivalDeckChoice.joey(int(stats.get("level", 0)) & 255, joey_full_cards(), func(): return UiRandom.draw())
 	var suffix := ""
 	var strong := func() -> String: return "kk" if (UiRandom.draw() & 1) != 0 else "k"   # 0x437f1d
 	if pct < 45:
@@ -531,10 +552,9 @@ func has_previous_cards(game: String) -> bool:
 	return false
 
 
-## Jo48a150/44bbe0: FULL selecciona FUL y suma2 al nivel; inventario solo habilita el botón.
+## Jo48a150/44bbe0: FULL selecciona FUL y suma 2 al nivel; db4 empieza en 0 hasta 5bee30.
 func joey_full_cards() -> bool:
-	return bool(SaveData.data.get("options", {}).get("joey", {}).get(
-			"card_set_full", has_previous_cards("joey")))
+	return bool(SaveData.data.get("options", {}).get("joey", {}).get("card_set_full", false))
 
 
 ## Tras el resultado: en Yugi, su salida (escena 6, DAT_005af6f8 = 1) y despues el titulo.
@@ -558,6 +578,8 @@ func finish_normal_duel(game: String, winner: int) -> void:
 
 func open_card_list(game: String) -> void:
 	current_game = game
+	if game == "joey":
+		SaveData.init_joey_progress()
 	goto(load("res://scenes/card_list/card_list.gd").new(game))
 
 

@@ -24,13 +24,7 @@ func _ready() -> void:
 	# Drive puede traer el duelo de otro dispositivo o retirarlo si allí terminó.
 	CloudSync.files_replaced.connect(_reload_saved)
 	if Paths.has_data():
-		CloudSync.sync_now(true)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready() \
-			and Paths.android_platform() and not disabled and Paths.has_data():
-		CloudSync.sync_now(true)
+		CloudSync.start_launcher_sync()
 
 
 func _reload_saved() -> void:
@@ -58,7 +52,18 @@ func refresh() -> void:
 	if visible:
 		var title := "Continuar" if Assets.lang == "s" else "Continue"
 		var you := "Tú" if Assets.lang == "s" else "You"
-		text = "%s\n%s: %d LP    %s: %d LP" % [title, you, _saved.lp[0], RIVALS[_saved.game], _saved.lp[1]]
+		if str(_saved.get("stage", "")) in ["swap", "janken"]:
+			var wins := 0
+			var losses := 0
+			for result in _saved.match[2]:
+				var code := int(result) & 3
+				if code == 1:
+					wins += 1
+				elif code == 2:
+					losses += 1
+			text = "%s (Match)\n%s: %d    %s: %d" % [title, you, wins, RIVALS[_saved.game], losses]
+		else:
+			text = "%s\n%s: %d LP    %s: %d LP" % [title, you, _saved.lp[0], RIVALS[_saved.game], _saved.lp[1]]
 
 
 func choose_game(open_game: Callable) -> void:

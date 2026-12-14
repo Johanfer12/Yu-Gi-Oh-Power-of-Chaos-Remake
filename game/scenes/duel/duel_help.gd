@@ -53,6 +53,18 @@ func show_between(fraction: float) -> void:
 	if _shown >= 0 and _counter < 0x14: queue_redraw()
 
 
+static func native_rect(pos: Vector2, loc: int, w: int, h: int, counter: int) -> Rect2i:
+	var card_h := 145 if loc == 11 else 72
+	var card_top := int(pos.y) - card_h / 2
+	var cx := mini(int(pos.x), 800 - w / 2)
+	var scale := 0x100
+	if counter < 0x10:
+		scale = DuelVisualMath.cos_fx(counter * 8 - 0x80) >> 8
+	var shown_h := (h * scale) >> 8
+	var center_y := maxi(card_top, h) - h / 2
+	return Rect2i(cx - w / 2, center_y - shown_h / 2, w, shown_h)
+
+
 func _draw() -> void:
 	if _shown < 0:
 		return
@@ -61,15 +73,8 @@ func _draw() -> void:
 		return
 	var w := int(tex.get_width())
 	var h := int(tex.get_height())
-	var pos: Vector2 = _target["pos"]
-	var card_h := 145 if int(_target["loc"]) == 11 else 72
-	var card_top := int(pos.y) - card_h / 2
-	var cx := mini(int(pos.x), 800 - w / 2)
-	var scale := 0x100
-	if _counter < 0x10:
-		scale = DuelVisualMath.cos_fx(_counter * 8 - 0x80) >> 8
-	var shown_h: float = _blend.at([_shown, str(_target)], (h * scale) >> 8)
-	var center_y := maxi(card_top, h) - h / 2
-	var top := center_y - shown_h / 2
+	var r := native_rect(_target["pos"], int(_target["loc"]), w, h, _counter)
+	var shown_h: float = _blend.at([_shown, str(_target)], r.size.y)
+	var top := float(r.position.y) if not NativeClock.interpolate else float(r.position.y + r.size.y / 2) - shown_h / 2.0
 	# El original dibuja la imagen entera con un alto reducido (despliegue vertical).
-	draw_texture_rect(tex, Rect2(cx - w / 2, top, w, shown_h), false)
+	draw_texture_rect(tex, Rect2(r.position.x, top, w, shown_h), false)

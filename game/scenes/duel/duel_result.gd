@@ -85,6 +85,8 @@ func _record(duel_flags := 0) -> void:
 	# la rendicion no suma victorias/derrotas, racha ni nivel; una victoria previa deja la racha a 0.
 	if (_surrendered and game == "joey") or (game != "joey" and (duel_flags & 0x100) != 0):
 		SaveData.ensure_game(game)
+		if game == "joey":
+			SaveData.init_joey_progress()
 		var surrendered_stats: Dictionary = SaveData.data["stats"][game]
 		if int(surrendered_stats.get("streak_last", 0)) == 1:
 			surrendered_stats["streak"] = 0
@@ -349,8 +351,8 @@ func _step() -> void:
 				if not _board.active and _banner >= 0x100:
 					_board.queue_free()
 					_board = null
-					if game == "kaiba" and _outcome == 0:
-						# 4359d0: si el match sigue, abre el Side al terminar el tablero.
+					if game in ["yugi", "kaiba"] and _outcome == 0:
+						# Y43588b/Ka4359d0: si el match sigue, abre el Side con el barrido 2a al terminar el tablero.
 						_state = 8
 						finished.emit()
 					else:
@@ -386,8 +388,8 @@ func _step() -> void:
 		7:
 			for label in _names:
 				label.visible = false
-			# 4359d0/447000: Game.goto usa el último fotograma para el barrido 2a.
-			var uses_scene_wipe := game in ["kaiba", "joey"]
+			# Y43588b/Ka4359d0/Jo447000: Game.goto usa el último fotograma para el barrido 2a.
+			var uses_scene_wipe := game in ["yugi", "kaiba", "joey"]
 			if not uses_scene_wipe:
 				_fade += 0x10
 			if uses_scene_wipe or _fade >= 0x100:
@@ -691,6 +693,8 @@ func _sprite(tex: Texture2D, rect: Rect2, alpha: float, mat: Material) -> void:
 	s.scale = rect.size / tex.get_size()
 	s.modulate.a = alpha
 	s.material = mat
+	if mat == null:
+		preload("res://scenes/duel/keyed_edge.gd").apply_if_keyed(s, tex)
 	add_child(s)
 
 

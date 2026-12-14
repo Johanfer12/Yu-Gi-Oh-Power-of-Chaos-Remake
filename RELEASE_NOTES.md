@@ -4,17 +4,47 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
-## Mod Loader 5.0 (based on original v0.1.0-alpha.53)
+## v0.1.0-alpha.60
 
-This fork adds a mod loader to the [Yu-Gi-Oh! Power of Chaos Remake](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake) by Johanfer12. Everything in the entries below this one is the original project's release history.
+- **Match continuation between duels.** Closing the app in the Side Deck Card Swap editor (or during Rock-Paper-Scissors) between match duels now preserves the match checkpoint, showing **Continue (Match)** with the current score in the launcher so you can resume right where you left off (issue #42).
+- **Coin toss glint visual fix.** Fixed the reflection shader on successful coin tosses (such as Barrel Dragon) to use additive white blending instead of darkening and tinting the coin blue (issue #42).
 
-- **Mods screen.** Open **Mods** in the launcher to install a mod from a `.zip`, enable or disable it, change the load order or remove it. Mods live in `PoC Data/mods/` and never change your converted game data.
-- **Custom cards.** Mods add monsters, spells and traps with art through `cards.json`. Each card keeps a stable id, so decks, saves and replays survive a reinstall. Cards support `limit`, `reward_weight` and `revive_by`.
-- **CPU deck patches.** Mods can change the computer opponents' decks with `deck_patches.json`.
-- **Scripted card effects.** Scripts can use hooks, duel events (turn start and end, draws, summons, Life Point changes, flips, position changes), actions (pay or gain Life Points, destroy a monster, glow, dialogs and targeting) and rules (cannot attack, cannot change position, cannot be used as a Tribute). A script can also stop a summon from being answered.
-- **Tests and docs.** Headless test suites for the loader, `python -m pocx.mods validate`, an example mod and the [modding guide](docs/MODDING.md).
-- **Not included.** The loader ships no mod content. Not played through in the real game yet; Android is untested.
-- Thanks to [Johanfer12](https://github.com/Johanfer12) and the original project's contributors, whose work this builds on.
+## v0.1.0-alpha.59
+
+- **Joey: The Flute of Summoning Dragon.** After the Flute's prompt, you can now pick the Dragon in your hand and Special Summon it, with the mouse or with touch controls in Hold and Menu modes (issue #41).
+- **Google Drive sync.** The launcher only syncs when it starts. If the first check fails or takes longer than 12 seconds, you can retry or **Play offline** with your local save for that session. Returning from a game or moving Android to the background no longer starts a sync.
+- **Kaiba title logo.** The Kaiba title logo is drawn with smooth edges while keeping its original soft transparency.
+
+## v0.1.0-alpha.58
+
+- **Crisper sprite edges and wider coverage.** Upgraded the color-keyed edge shader to C0-continuous MLAA reconstruction with Catmull-Rom anti-ringing sharpening, and enabled automatic binary-alpha detection across duel phase banners, LAN messages, portraits, results, and title art (preserving 8-bit alpha and nearest-neighbor sprites).
+- **Google Drive launcher sync.** Both PC and Android launchers now display a syncing banner and lock game selection until the initial Drive check completes, and avoid redundant Drive re-syncs or uploads when returning from a game or saving unchanged data.
+
+## v0.1.0-alpha.57
+
+- **Joey: Fusion, chains, banish, dice, coins and Ground Collapse.** Joey now plays the full Fusion animation and audio, Chain Link icons, Banish exclusion effects, and lets you select empty Monster Zones for Ground Collapse. Also fixed dice and coin visuals/audio, command queue execution when opening dialogs such as Time Wizard, and Special Summon RNG parity.
+- **Yugi and Kaiba: Exodia, banish, dialogs and LP timing.** Kaiba now plays the Exodia hand-sweep sequence before Exodia appears, both Yugi and Kaiba play all five Exodia hand sounds and hide pieces in flight, Kaiba banishes fly to the Removed pile before the exclusion effect, Kaiba and Joey dialogs use native line height, and effect LP changes wait the original 32 ticks before LP reaction voices.
+- **Joey starting level and Options screens.** New Joey profiles now start at level 1 (1 star) as in the original, and the Options screens and sliders across all three games match native positions and visuals.
+
+## v0.1.0-alpha.56
+
+- **Android: cancel trap and chain selection.** After tapping **Yes** on an activation or chain prompt, a **Cancel** button now appears at the top right so you can return to the Yes/No prompt if you change your mind. You can also tap empty space in Menu mode (or hold empty space in Hold mode) to cancel, and tapping your set card on the opponent's turn now opens the **Activate** menu consistently (issue #38).
+- **Graveyard pile alignment.** Fixed the graveyard stack shifting or resizing when activating effects from the Graveyard or returning cards from it to the field.
+- **Joey and Yugi duel visuals.** Aligned Joey's Exodia sweep, summons from the deck, and Swords of Revealing Light shading with the original, and improved spell activation timing and fades in Yugi.
+
+## v0.1.0-alpha.55
+
+- **Cards added to the hand flash.** When an effect adds a card to the hand or picks one from it, such as Sangan, Witch of the Black Forest or Crush Card Virus, the card flashes with a highlighted frame as in the original. This works in Yugi and Kaiba, for both your hand and your opponent's (issue #36).
+- **Joey: Field Spells.** A Field Spell flies from the hand to its own zone and activates there. Before, it jumped on arrival and showed two copies during the activation flash.
+- **Smoother edges.** The duel start and result banners and the damage numbers keep smooth edges when the window is enlarged.
+- **Kaiba.** The animated bands in the card-detail panel ripple only the card text, as in the original.
+
+## v0.1.0-alpha.54
+
+- **Android: confirm before using a card.** In Menu mode, when the game asks you to pick a card (a Tribute, an effect target, a monster to equip, or Fusion and Ritual materials), the first tap shows the card in the detail panel with a **Use** button. Tap **Use** to choose it, or tap elsewhere to look at another card. Hold mode still picks with one tap, and attack targets are still chosen with one tap.
+- **Joey: Share the Pain on Android.** After pressing OK on "Select a monster as Tribute", tapping your monster now offers it. Before, the tap opened the spell's actions and asked for the Tribute again.
+- **Joey: Tribute animation.** The tributed monster leaves the field when the glow starts spinning, as in Yugi and Kaiba, instead of reappearing under the spinning glow.
+- **Yugi and Kaiba.** The hand makes room for a drawn card on the same frame as the original.
 
 ## v0.1.0-alpha.53
 

@@ -32,8 +32,8 @@ static func effective_level(level: int, full_cards: bool) -> int:
 func _levels() -> Vector2i:
 	var stats: Dictionary = SaveData.data.get("stats", {}).get("joey", {})
 	mixed = Game.joey_full_cards()
-	return Vector2i((int(stats.get("shown_level", stats.get("level", 1))) & 255) + int(mixed) * 2,
-			(int(stats.get("level", 1)) & 255) + int(mixed) * 2)
+	return Vector2i((int(stats.get("shown_level", stats.get("level", 0))) & 255) + int(mixed) * 2,
+			(int(stats.get("level", 0)) & 255) + int(mixed) * 2)
 
 func tiles() -> int:
 	var levels := _levels()

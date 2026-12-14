@@ -163,7 +163,7 @@ func _base_dir() -> String:
 func _is_writable(dir: String) -> bool:
 	if DirAccess.make_dir_recursive_absolute(dir) != OK:
 		return false
-	var probe := dir.path_join(".probe")
+	var probe := dir.path_join(".probe-%d" % OS.get_process_id())
 	var f := FileAccess.open(probe, FileAccess.WRITE)
 	if f == null:
 		return false

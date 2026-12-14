@@ -34,7 +34,7 @@ static func coin_state(counter: int, count: int, n: int, result: int, source: Ve
 	# 43b49a/43bbba: después del giro, el bit visual cero muestra la celda 13.
 	var face := 13 if q > 0 and bit == 0 else 6
 	if q > 0 and q < 256: face = (int((70 if bit else 63) * q / 256) + 6) % 14
-	return {"q": q, "end": end, "visible": q > -128, "pos": pos, "elevation": int(wave * -50 / 256), "zoom": zoom, "alpha": clampi(alpha, 0, 256), "face": face, "shadow": [1,2,3,3,2,1,0,1,2,3,3,2,1,0][face]}
+	return {"q": q, "end": end, "visible": q > -128, "pos": pos, "wave": wave, "elevation": int(wave * -50 / 256), "zoom": zoom, "alpha": clampi(alpha, 0, 256), "face": face, "shadow": [1,2,3,3,2,1,0,1,2,3,3,2,1,0][face]}
 
 static func board_state(counter: int, n: int, source: Vector2, complete: bool = true) -> Dictionary:
 	var q := counter - n * 72 if complete else counter
@@ -90,7 +90,7 @@ static func normalize(event: Dictionary, duel) -> Dictionary:
 	if mode in ["coin", "dice"] and not args.is_empty():
 		# 406ff0/4070c0/406f30 empaquetan loc<<1|p, con índice cero.
 		var loc := int(args[2] if mode == "coin" else args[1]) & 15
-		result["source_pos"] = Geometry.location(p, loc, 0, duel.m.u8(DuelMem.pl(p) + 2))
+		result["source_pos"] = Geometry.location(p, loc, 0, duel.m.u8(DuelMem.pl(p) + 2), str(result.get("game", "")))
 	elif mode == "destiny_board":
 		var sources: Array = []
 		for id in BOARD_CARDS:
@@ -218,6 +218,34 @@ static func exodia_particles(event: Dictionary, frame: int) -> void:
 			# 43d232..43d245: nacen sobre la linea del barrido (centro - 201/2 + fila).
 			particles.append({"birth": frame, "pos": center + Vector2(x, height - 100)})
 
+static func exodia_wipe_state(counter: int) -> Dictionary:
+	if counter < 1028:
+		return {"active": false, "board_only": false, "level": 256, "half": 300, "top": 0, "bottom": 600}
+	if counter >= 1060:
+		return {"active": true, "board_only": true, "level": 0, "half": 0, "top": 300, "bottom": 300}
+	var level := (1060 - counter) * 8
+	var half := int(300 * level / 256)
+	return {"active": true, "board_only": false, "level": level, "half": half, "top": 300 - half, "bottom": 300 + half}
+
+
+static func exodia_wipe_row_alpha(counter: int, row: int) -> int:
+	var state := exodia_wipe_state(counter)
+	if state.board_only:
+		return 0
+	var level := int(state.level)
+	if level >= 256:
+		return 256
+	var top := int(state.top)
+	var bottom := int(state.bottom)
+	if row >= top and row < bottom:
+		return 256
+	if row >= top - 32 and row < top:
+		return (row - (top - 32)) * 8
+	if row >= bottom and row < bottom + 32:
+		return (bottom + 31 - row) * 8
+	return 0
+
+
 static func _exodia(owner: Node2D, event: Dictionary, frame: int) -> void:
 	var counter := maxi(0, frame * 4)
 	exodia_particles(event, frame)
@@ -292,17 +320,17 @@ static func _exodia(owner: Node2D, event: Dictionary, frame: int) -> void:
 			material.set_shader_parameter("hole_radius",int(ball.hole_radius))
 			sprite.material = material
 	if counter >= 1028:
-		# 43c0f0 -> 4160a0: close the retained attack toward the centre with
-		# two 32-row feathered bands, revealing surface2; no white flash.
+		# 43c0f0 -> 4160a0 (Yugi/Kaiba) y 454010 -> 4246f0 (Joey): cierra el ataque retenido hacia
+		# el centro en bandas de 32 filas (alfa 0..248 en pasos de 8), revelando surface2.
 		if _exodia_wipe_shader == null:
 			_exodia_wipe_shader = Shader.new()
-			_exodia_wipe_shader.code = "shader_type canvas_item; render_mode unshaded; uniform sampler2D retained : hint_screen_texture, repeat_disable, filter_nearest; varying float logical_y; uniform float wipe_half_height; void vertex(){logical_y=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).y;} void fragment(){vec4 c=textureLod(retained,SCREEN_UV,0.0); if(c.a>0.0001){c.rgb/=c.a;} COLOR*=c; COLOR.a*=clamp((wipe_half_height+32.0-abs(logical_y-300.0))/32.0,0.0,1.0); }"
+			_exodia_wipe_shader.code = "shader_type canvas_item; render_mode unshaded; uniform sampler2D retained : hint_screen_texture, repeat_disable, filter_nearest; varying float logical_y; uniform int wipe_half; void vertex(){logical_y=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).y;} void fragment(){vec4 c=textureLod(retained,SCREEN_UV,0.0); if(c.a>0.0001){c.rgb/=c.a;} COLOR*=c; int row=int(floor(logical_y)); float a=0.0; if(wipe_half>=300){a=1.0;} else {int top=300-wipe_half; int bottom=300+wipe_half; if(row>=top && row<bottom){a=1.0;} else if(row>=top-32 && row<top){a=float((row-(top-32))*8)/256.0;} else if(row>=bottom && row<bottom+32){a=float((bottom+31-row)*8)/256.0;}} COLOR.a*=a;}"
 		# Blend the retained surface once, including the overlapping ball draws.
 		var parts := owner.get_children().slice(first_part)
 		var group := CanvasGroup.new()
 		var material := ShaderMaterial.new()
 		material.shader = _exodia_wipe_shader
-		material.set_shader_parameter("wipe_half_height", (1060-counter)*300/32.0)
+		material.set_shader_parameter("wipe_half", int(exodia_wipe_state(counter).half))
 		group.material = material
 		owner.add_child(group)
 		for part in parts: part.reparent(group)
@@ -338,9 +366,10 @@ static func _coin(owner: Node2D, event: Dictionary, frame: int) -> void:
 		var pos: Vector2 = state.pos
 		var alpha := int(state.alpha) / 256.0
 		var zoom := int(state.zoom)
+		var wave := int(state.wave)
 		var q := int(state.q)
 		if q > 0 and q < 256:
-			_sheet(owner, "coin_sha", 4, state.shadow, pos + Vector2.ONE * int(zoom * 25 / 256), minf(1, zoom / 256.0), alpha)
+			_sheet(owner, "coin_sha", 4, state.shadow, pos + Vector2.ONE * int(wave * 25 / 256), 1.0, alpha)
 		else: _sheet(owner, "coin_sha", 4, 0, pos + Vector2.ONE, 1, alpha)
 		_sheet(owner, "coin_rotate", 14, state.face, pos + Vector2(0, state.elevation), zoom / 256.0, alpha)
 		if q >= 256 and q < 320:
@@ -352,7 +381,7 @@ static func _coin(owner: Node2D, event: Dictionary, frame: int) -> void:
 			if reflection:
 				if _reflection_shader == null:
 					_reflection_shader = Shader.new()
-					_reflection_shader.code = "shader_type canvas_item; uniform sampler2D shine; uniform float shift; void fragment(){ vec4 tint=COLOR; float mask=texture(TEXTURE,UV).b; float x=(UV.x*40.0-shift)/69.0; vec3 fill=texture(shine,vec2(clamp(x,0.0,1.0),UV.y)).rgb; float inside=step(0.0,x)*step(x,1.0); COLOR=vec4(fill*tint.rgb,mask*tint.a*inside); }"
+					_reflection_shader.code = "shader_type canvas_item; render_mode blend_add; uniform sampler2D shine; uniform float shift; void fragment(){ float mask=texture(TEXTURE,UV).b; float x=(UV.x*40.0-shift)/69.0; vec3 fill=texture(shine,vec2(clamp(x,0.0,1.0),UV.y)).rgb; float inside=step(0.0,x)*step(x,1.0); COLOR=vec4(fill,mask*COLOR.a*inside); }"
 				var material := ShaderMaterial.new()
 				material.shader = _reflection_shader
 				material.set_shader_parameter("shine", _texture(owner,"coin_ref"))
@@ -362,7 +391,7 @@ static func _coin(owner: Node2D, event: Dictionary, frame: int) -> void:
 			var sparkle := end + 256 - star * 16
 			if sparkle >= 0 and sparkle < 64:
 				var star_frame: int = [3,2,1,0,0,1,2,3][sparkle / 8]
-				var offset := Vector2(int(sparkle * star / 4) - int(star / 2), int(((sparkle + star * 2) & 7) * 14 / 8) - 14)
+				var offset := Vector2(star * 10 - 20, ((n * 2 + star * 3) & 7) * 5 - 20)
 				_sheet(owner, "coin_kirari", 4, star_frame, pos + offset)
 
 static func _texture(owner: Node2D, name: String, folder: String = "effect") -> Texture2D:
@@ -383,7 +412,7 @@ static func dice_state(counter: int, result: int, source: Vector2) -> Dictionary
 	if counter < -192: zoom = counter * 4 + 1024
 	var selector: int = 0 if counter <= 256 else [4,4,2,2,2,4][clampi(result,1,6) - 1]
 	var offset: int = [8,4,8,0,4,0][clampi(result,1,6) - 1]
-	var pattern := int(counter / 8) + 256 + offset if upper else 255 - int(counter / 8) - offset
+	var pattern := (int(counter / 8) + 256 if upper else 255 - int(counter / 8)) + offset
 	return {"pos":pos,"wave":wave,"zoom":zoom,"selector":selector,"pattern":posmod(pattern,6 if selector == 0 else 16),"shadow_pattern":posmod(pattern,6 if selector == 0 else 4),"alpha":clampi((768-counter)*4 if counter>704 else 256,0,256)}
 
 static func _dice(owner: Node2D, event: Dictionary, frame: int) -> void:
@@ -404,13 +433,17 @@ static func _dice(owner: Node2D, event: Dictionary, frame: int) -> void:
 		var sheet := "dice_random" if selector == 0 else "dice_ani_2453" if selector == 2 else "dice_ani_5621"
 		_sheet(owner,sheet,6 if selector == 0 else 16,state.pattern,pos+Vector2(0,int(wave * -50 / 256)),zoom/256.0,alpha)
 	else:
-		owner._asset("dice_dci_sha",pos,1,alpha)
-		owner._asset("dice_decide%d" % result,pos,1,alpha)
+		# Y43af20 / Jo4570ca: sombra y cara final comparten esquina superior izquierda (pos - 16).
+		var corner := pos - Vector2(16, 16)
+		var sha_tex := _texture(owner, "dice_dci_sha")
+		var dec_tex := _texture(owner, "dice_decide%d" % result)
+		owner._asset("dice_dci_sha", corner + sha_tex.get_size() / 2.0 if sha_tex else pos, 1, alpha)
+		owner._asset("dice_decide%d" % result, corner + dec_tex.get_size() / 2.0 if dec_tex else pos, 1, alpha)
 
 static func _fusion(owner: Node2D, event: Dictionary, frame: int) -> void:
 	var counter := frame * 4
 	# Mantener visible la mesa bajo el mismo velo semitransparente del resultado.
-	_background(owner, Color(0, 0, 0, 0.5))
+	if not event.get("demo_shade", false): _background(owner, Color(0, 0, 0, 0.5))
 	var materials: Array = []
 	for id in event.get("materials",[]):
 		if id >= 0 and id != 0xffff: materials.append(id)

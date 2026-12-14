@@ -38,6 +38,7 @@ const Checkpoint := preload("res://scenes/duel/duel_checkpoint.gd")
 var checkpoint_enabled := false
 var checkpoint_to_resume := {}
 var _checkpoint_image := PackedByteArray()
+var _checkpoint_write_failed := false
 var _checkpoint_signature := []
 
 
@@ -131,6 +132,12 @@ func _show_resume_error() -> void:
 	dialog.popup_centered.call_deferred(Vector2i(480, 120))
 
 
+func _read_deck_json(path: String) -> Variant:
+	if path.is_absolute_path() and FileAccess.file_exists(path):
+		return JSON.parse_string(FileAccess.get_file_as_string(path))
+	return Assets.read_json(path)
+
+
 func _start_duel() -> bool:
 	# Deck.ydc y file/deck_y/k/j.txt convertidos por pocx; Joey no trae demos.ydr.
 	var decks: Array[Dictionary] = []
@@ -143,7 +150,7 @@ func _start_duel() -> bool:
 			return false
 		decks.append({"main": PackedInt32Array(original.get("main", [])), "side": PackedInt32Array(original.get("side", [])), "fusion": PackedInt32Array(original.get("fusion", []))})
 	# Mazo de Yugi elegido por 0x437c60 al entrar desde el menu (cpu*.ydc convertido a json).
-	var rival: Variant = Assets.read_json(Game.rival_deck) if Game.rival_deck != "" and Paths.cmdline_value("scenario") == "" else null
+	var rival: Variant = _read_deck_json(Game.rival_deck) if Game.rival_deck != "" and Paths.cmdline_value("scenario") == "" else null
 	if rival is Dictionary:
 		var patch_errors: Array = []
 		rival = ModDecks.apply(Game.rival_deck, rival, Assets.active_mods, CardDB.mod_cards, patch_errors)
@@ -213,7 +220,7 @@ func _notification(what: int) -> void:
 		_save_checkpoint(true)
 
 
-func _save_checkpoint(force := false) -> void:
+func _save_checkpoint(retry_failed := false) -> void:
 	if not checkpoint_enabled or _finished or _visual == null or Game._screen != self:
 		return
 	if not _waiting_for_player() or not _duel.list_open.is_empty() or not _duel.dialog_open.is_empty() \
@@ -225,13 +232,12 @@ func _save_checkpoint(force := false) -> void:
 	if 0 in lp:
 		return
 	var signature := [_duel.executed, _duel.m.u16(0xa133f0), _duel.m.u16(0xa133f2), _ph_phase, lp]
-	if force or signature != _checkpoint_signature:
+	if signature != _checkpoint_signature or (retry_failed and _checkpoint_write_failed):
 		var err := Checkpoint.save(self)
-		if err == OK:
-			_checkpoint_signature = signature
-		else:
+		_checkpoint_signature = signature
+		_checkpoint_write_failed = err != OK
+		if _checkpoint_write_failed:
 			push_warning("Duel checkpoint: " + error_string(err))
-			_checkpoint_signature = signature
 
 func _process(_delta: float) -> void:
 	if _duel == null:
@@ -291,9 +297,10 @@ func _process(_delta: float) -> void:
 	if not _duel.dialog_open.is_empty():
 		_duel.set_frame_input(_press_bits, 0, _hover_input(), -1)
 		_press_bits = 0
-		# 53dbf0 ejecuta la cola antes de540db0. Los selectores8/9 emiten
-		# descartes/materiales mientras la ventana sigue ocupando la ranura.
-		if int(_duel.dialog_open.get("type", 0)) in [8, 9]:
+		# 53dbf0/Jo5bc700 ejecutan la cola antes del bloqueo de cuadro. Los selectores 8/9 y
+		# efectos de Joey como Time Wizard (encola 0x94 al abrir tipo 7) vacian la cola aqui.
+		if int(_duel.dialog_open.get("type", 0)) in [8, 9] \
+				or (_duel is JoeyPresentationAdapter and ((_duel as JoeyPresentationAdapter).engine.m.u16(JoeyMem.QUEUE_COUNT) > 0 or _duel.is_running())):
 			for _i in range(steps):
 				_duel.frame()
 			_collect_visual_events()
@@ -387,13 +394,18 @@ func make_replay() -> Ydr:
 func _start_result() -> void:
 	if _result != null or not _duel.unported_calls.is_empty() or _duel.winner() == 0:
 		return
-	if checkpoint_enabled:
-		var err := Checkpoint.Store.clear(Paths.save_dir)
-		if err != OK:
-			push_warning("Duel checkpoint: " + error_string(err))
 	var winner := _duel.winner()
 	# 0x53d9d0 -> 0x437440: resultado del duelo y, en match, el global.
 	Game.record_duel_result(winner)
+	if checkpoint_enabled:
+		var err: Error
+		if Game.duel_mode == 1 and Game.match_outcome == 0:
+			err = Checkpoint.Store.write_match_stage(Paths.save_dir, game, "swap",
+				[Game.duel_mode, Game.match_duel, Game.match_results.duplicate(), Game.match_outcome, Game.rival_deck])
+		else:
+			err = Checkpoint.Store.clear(Paths.save_dir)
+		if err != OK:
+			push_warning("Duel checkpoint: " + error_string(err))
 	# 0x435410: el cartel pasa a la escena de resultado (que lo encoge si gana; en match,
 	# siempre, junto al tablero).
 	if winner == 1 or Game.duel_mode == 1:
@@ -439,11 +451,15 @@ func _attackers_available() -> int:
 ## Objeto bajo el cursor tal como lo ve el original: jugador, ubicacion, posicion y la carta
 ## (indice) del objeto visual. El mazo tambien es un objeto (ubicacion 0xd).
 func _hover_input() -> Dictionary:
-	if _hover_card.is_empty():
+	var target := _hover_card
+	if target.is_empty() and game == "joey":
+		# Jo596d70 (Ground Collapse) y selectores de casillas vacias consultan 0xa55044..4c.
+		target = _hit_zone(PointerGlide.hover(_pointer_pos))
+	if target.is_empty():
 		return {}
-	var p: int = _hover_card["p"]
-	var loc: int = _hover_card["loc"]
-	var i: int = _hover_card["i"]
+	var p: int = target["p"]
+	var loc: int = target["loc"]
+	var i: int = target["i"]
 	var card := 0
 	if loc != 13:
 		card = _duel.m.u16(_duel.f5419b0(p, loc, i)) & 0xfff

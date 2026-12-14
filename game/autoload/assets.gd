@@ -44,7 +44,15 @@ func reindex() -> void:
 	_textures.clear()
 	_layouts.clear()
 	_missing.clear()
-	if DirAccess.dir_exists_absolute(Paths.data_dir):
+	var index_file := Paths.cmdline_value("asset-index")
+	if index_file != "" and FileAccess.file_exists(index_file):
+		var cached: Variant = JSON.parse_string(FileAccess.get_file_as_string(index_file))
+		if cached is Dictionary:
+			var root_a := str(cached.get("root", "")).replace("\\", "/").rstrip("/")
+			var root_b := Paths.data_dir.replace("\\", "/").rstrip("/")
+			if root_a == root_b and cached.get("files") is Dictionary:
+				_index = cached["files"]
+	if _index.is_empty() and DirAccess.dir_exists_absolute(Paths.data_dir):
 		_scan(Paths.data_dir, "")
 	_apply_mods()
 	_voice_packs.clear()
@@ -151,10 +159,16 @@ func texture(rel_path: String) -> Texture2D:
 		if image == null:
 			push_error("No se pudo cargar %s" % path)
 			return null
+		# Detecta en C++ si el recurso usa color clave binario (alfa 0/255) para aplicar
+		# reconstrucción vectorial de bordes solo donde corresponde (nunca en alfa suave 8-bit).
+		var is_keyed := image.detect_alpha() == Image.ALPHA_BIT
 		# Equivale a la opcion de importacion fix_alpha_border: evita que el color clave que
 		# queda bajo los pixeles transparentes "sangre" al escalar con filtrado.
 		image.fix_alpha_edges()
-		_textures[path] = ImageTexture.create_from_image(image)
+		var tex := ImageTexture.create_from_image(image)
+		if is_keyed:
+			tex.set_meta("keyed_alpha", true)
+		_textures[path] = tex
 	return _textures[path]
 
 
