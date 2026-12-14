@@ -44,7 +44,8 @@ func f408730() -> int:
 	var a := cmd_a()
 	var b := cmd_b()
 	var c := cmd_c()
-	# Espera de la lista de efectos omitida.
+	if visual_busy("effects"):
+		return 0
 	if cmd_step() == 0 and a <= 10 and (m.u32(_ji_zone(p, a)) & 0xfff) != 0:
 		f570710(p, a, 5, b)
 		if b != 0 and c == 0:

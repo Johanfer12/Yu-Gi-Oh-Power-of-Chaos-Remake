@@ -388,9 +388,13 @@ func query_visual_busy(kind: String, p: int = 0, _zone: int = 0) -> bool:
 		_collect_native_events()
 		return not dialog_open.is_empty() or not list_open.is_empty()
 	if not is_instance_valid(presentation_visual): return false
+	if kind == "zone" and (engine.m.u16(JoeyMem.CMD) & 0x7fff) == 8:
+		return presentation_visual.active.get("mode") == "card_blink"
 	if kind == "effects":
 		# Shared objects continue updating independently while their command waits.
 		return presentation_visual.joey_objects_busy()
+	if kind == "chains":
+		return presentation_visual._chains_busy()
 	if kind == "markers":
 		return presentation_visual._markers_busy() or presentation_visual.active.get("mode", "") == "sacrifice_release"
 	if kind == "field_effect":
@@ -600,6 +604,8 @@ func _collect_native_events() -> void:
 		_native_event_pos += 1
 		var args: Array = event.get("args", [])
 		match str(event.get("kind", "")):
+			"native_blink":
+				_emit("cmd", {"p": int(args[0]), "op": 8, "args": [_view_player(int(args[0])), int(args[1]), 0]})
 			"native_hand_shuffle":
 				var before := {}
 				for i in event.before:
@@ -690,7 +696,8 @@ func _collect_native_events() -> void:
 					# These references name a visual object, never a field zone.
 					_emit("destroy_effect", {"p": ref & 1, "loc": area, "slot": index,
 						"flags": int(ref & 0x4000 != 0) | (int(ref & 0x8000 != 0) << 1),
-						"card": engine.f4022e0(int(args[1])) & 0xffff, "native_pile_destroy": true})
+						"card": engine.f4022e0(int(args[1])) & 0xffff, "native_pile_destroy": true,
+						"source_op": engine.m.u16(JoeyMem.CMD) & 0x7fff})
 				elif area >= 11:
 					# Estas variantes fuera del campo requieren su geometría original.
 					_unported(("0x" + str(event.kind)).hex_to_int())
@@ -698,6 +705,7 @@ func _collect_native_events() -> void:
 					var effect := {"p": ref & 1, "zone": zone,
 						"flags": int(ref & 0x4000 != 0) | (int(ref & 0x8000 != 0) << 1),
 						"card": engine.f4022e0(int(args[1])) & 0xffff}
+					if str(event.kind) == "450c30": effect["source_op"] = engine.m.u16(JoeyMem.CMD) & 0x7fff
 					if str(event.kind) == "44f630": effect["native_base_visible"] = true
 					_emit(kinds[str(event.kind)], effect)
 			"450260":
@@ -718,6 +726,13 @@ func _collect_native_events() -> void:
 				var index := (ref >> 6) & 255
 				var zone := area + index if area + index < 11 else area
 				_emit("cmd7a", {"p": ref & 1, "zone": zone, "card": engine.f4022e0(int(args[1])) & 0xffff})
+			"452f20":
+				var ref := engine.m.u16(int(args[1]))
+				var area := (ref >> 1) & 31
+				var index := (ref >> 6) & 255
+				var zone := area + index if area + index < 11 else area
+				_emit("chain_disable", {"p": ref & 1, "zone": zone,
+					"defense": (ref & 0x4000) != 0})
 			"456490":
 				var target := engine.m.u16(int(args[2]))
 				var source := engine.m.u16(int(args[3]))
@@ -760,10 +775,15 @@ func _collect_native_events() -> void:
 			"403e10":
 				if _native_reactions_enabled() and int(args[0]) == ((~engine.m.u32(JoeyMem.MODE)) & 1):
 					_native_sound(0x1000004b + int(int(args[1]) != 0), true)
-			"403cb0": _emit("reaction_destroy", {"p": int(args[0]), "card": int(args[1])})
+			"403cb0": _emit("reaction_destroy", {"p": int(args[0]), "card": int(args[1]),
+					"source_op": engine.m.u16(JoeyMem.CMD) & 0x7fff})
 			"403c50": _emit("reaction_flip", {"p": int(args[0]), "card": int(args[1])})
 			"403bc0": _emit("reaction_activation", {"p": int(args[0]), "card": int(args[1])})
-			"403bf0": _emit("reaction_card", {"p": int(args[0]), "card": int(args[1])})
+			"403bf0": _emit("reaction_card", {"p": int(args[0]), "card": int(args[1]),
+					"source_op": engine.m.u16(JoeyMem.CMD) & 0x7fff})
+			"403d40":
+				if _native_reactions_enabled():
+					_emit("cmd", {"p": int(args[0]) & 1, "op": 0xe9, "args": [int(args[1]), 0, 0]})
 			"403d10": _emit("cmd", {"p": int(args[0]), "op": 7, "args": [cmd_a(), cmd_b(), cmd_c()]})
 			"47c4f0":
 				var side := _lp_side(int(args[0]))
@@ -1003,7 +1023,8 @@ func _translate_mail() -> void:
 		var from := _packed_location(source)
 		var to := _packed_location(dest)
 		var data := {"card": engine.f4022e0(index) & 0xffff, "index": index,
-			"p": source & 1, "from": from, "to": to, "instant": kind == 4, "native_silent": true}
+			"p": source & 1, "from": from, "to": to, "instant": kind == 4, "native_silent": true,
+			"source_op": engine.m.u16(JoeyMem.CMD) & 0x7fff}
 		if source_area < 11 and ((source >> 6) & 255) == 255:
 			data["detached_key"] = "%d:%d" % [source & 1, source_area]
 		if (source >> 1) & 31 == 11: data["hand_i"] = (source >> 6) & 255

@@ -28,6 +28,8 @@ const LABELS := {
 	"choose_replay": ["Elige el juego de esta repetición y vuelve a seleccionar el archivo.", "Choose this replay's game and select the file again.", "Wähle das Spiel und anschließend erneut die Datei.", "Sélectionne le jeu de la rediffusion, puis le fichier.", "Scegli il gioco del replay e seleziona di nuovo il file.", "リプレイのゲームを選んでから、もう一度ファイルを選択してください。"],
 	"replace": ["¿Reemplazar %s?", "Replace %s?", "%s ersetzen?", "Remplacer %s ?", "Sostituire %s?", "%s を置き換えますか？"],
 	"replace_save": ["Se reemplazarán la colección, los mazos activos y el progreso. Se guardará una copia de la partida anterior.", "The collection, active decks and progress will be replaced. A backup of your current save will be kept.", "Sammlung, aktive Decks und Fortschritt werden ersetzt. Der aktuelle Spielstand wird gesichert.", "La collection, les decks actifs et la progression seront remplacés. La sauvegarde actuelle sera conservée.", "La collezione, i mazzi attivi e i progressi verranno sostituiti. Il salvataggio attuale verrà conservato.", "コレクション、使用中のデッキ、進行状況を置き換えます。現在のデータはバックアップされます。"],
+	"archive_duel": ["El duelo en curso se guardará con la copia y dejará de aparecer en Continuar.", "The current duel will be backed up and removed from Continue.", "Das laufende Duell wird gesichert und nicht mehr unter „Fortsetzen“ angezeigt.", "Le duel en cours sera sauvegardé et disparaîtra de « Continuer ».", "Il duello in corso verrà salvato con la copia e non apparirà più in «Continua».", "進行中のデュエルもバックアップされ、「続きから」には表示されなくなります。"],
+	"sync_first": ["Revisa la sincronización de Drive antes de importar la partida.", "Check Drive sync before importing your save.", "Prüfe vor dem Import die Drive-Synchronisierung.", "Vérifie la synchronisation Drive avant d’importer ta sauvegarde.", "Controlla la sincronizzazione di Drive prima di importare il salvataggio.", "セーブデータをインポートする前に、ドライブの同期を確認してください。"],
 	"continue": ["Reemplazar", "Replace", "Ersetzen", "Remplacer", "Sostituisci", "置き換える"],
 	"cancel": ["Cancelar", "Cancel", "Abbrechen", "Annuler", "Annulla", "キャンセル"],
 	"close": ["Cerrar", "Close", "Schließen", "Fermer", "Chiudi", "閉じる"],
@@ -312,13 +314,15 @@ func _selected(path: String) -> void:
 		_return_to_review()
 		return
 	_pending = plan
-	if plan.exists:
+	var has_duel: bool = plan.get("duel_digest", "") != ""
+	if plan.exists or has_duel:
 		confirm.title = text("continue")
 		confirm.dialog_text = text("replace") % _destination_label(plan)
 		if _selected_kind == "save": confirm.dialog_text += "\n" + text("replace_save")
+		if has_duel: confirm.dialog_text += "\n" + text("archive_duel")
 		confirm.ok_button_text = text("continue")
 		confirm.cancel_button_text = text("cancel")
-		confirm.popup_centered.call_deferred(Vector2i(550, 172))
+		confirm.popup_centered.call_deferred(Vector2i(550, 226 if has_duel else 172))
 		confirm.get_cancel_button().grab_focus.call_deferred()
 	else:
 		_commit()
@@ -390,6 +394,12 @@ func _prepare(kind: String, path: String, selected_game: String, name := "") -> 
 				_: return {}
 			plan["save_format"] = extension
 			target = SaveData.path()
+			var duel := Paths.save_dir.path_join(CloudSync.CHECKPOINT_KEY)
+			plan["duel"] = duel
+			plan["duel_digest"] = ""
+			if FileAccess.file_exists(duel):
+				plan["duel_digest"] = FileAccess.get_sha256(duel)
+				if plan.duel_digest.is_empty(): return {}
 		_: return {}
 	var source_path := path.simplify_path()
 	var target_path := target.simplify_path()
@@ -405,13 +415,22 @@ func _prepare(kind: String, path: String, selected_game: String, name := "") -> 
 	return plan
 
 
+static func _unchanged(path: String, digest: String) -> bool:
+	if digest == "": return not FileAccess.file_exists(path)
+	return FileAccess.file_exists(path) and FileAccess.get_sha256(path) == digest
+
+
 func _commit() -> void:
 	var plan := _pending
 	_pending = {}
 	if plan.is_empty(): return
 	var target: String = plan.target
-	if (FileAccess.file_exists(target) != plan.exists
-			or (plan.exists and FileAccess.get_sha256(target) != plan.digest)
+	if plan.kind == "save" and (CloudSync.blocks_game_entry() or CloudSync.state == "syncing"):
+		_status.text = text("sync_first")
+		_return_to_review()
+		return
+	if (not _unchanged(target, plan.digest)
+			or (plan.kind == "save" and not _unchanged(plan.duel, plan.duel_digest))
 			or (plan.has("source_digest") and FileAccess.get_sha256(plan.source) != plan.source_digest)):
 		_status.text = text("changed")
 		_return_to_review()
@@ -460,15 +479,30 @@ func _background_bytes(path: String) -> PackedByteArray:
 
 func _replace_save(plan: Dictionary) -> bool:
 	var target: String = plan.target
+	var stamp := "%d-%d" % [int(Time.get_unix_time_from_system()), Time.get_ticks_usec()]
+	var backup := target.get_base_dir().path_join("system.before-import-%s.json" % stamp)
+	var archive := target.get_base_dir().path_join("duel-in-progress.before-import-%s.bin" % stamp)
 	if plan.exists:
-		var backup := target.get_base_dir().path_join("system.before-import-%s.json" % Time.get_ticks_usec())
 		if FileAccess.file_exists(backup) or DirAccess.copy_absolute(target, backup) != OK:
 			return false
 		if FileAccess.get_sha256(backup) != plan.digest:
 			DirAccess.remove_absolute(backup)
 			return false
+	# Apartar el duelo antes de guardar. Si no se puede, aún sigue activo el perfil anterior.
+	var has_duel: bool = plan.duel_digest != ""
+	if has_duel and (FileAccess.file_exists(archive) or DirAccess.rename_absolute(plan.duel, archive) != OK):
+		if plan.exists: DirAccess.remove_absolute(backup)
+		return false
 	var source: String = plan.source
-	return SaveData.import_system_dat(source, true) if plan.save_format == "dat" else SaveData.import_portable_save(source)
+	var imported := SaveData.import_system_dat(source, true) if plan.save_format == "dat" else SaveData.import_portable_save(source)
+	if not imported:
+		if has_duel and (FileAccess.file_exists(plan.duel) or DirAccess.rename_absolute(archive, plan.duel) != OK):
+			push_error("No se pudo restaurar el duelo. Copia conservada en %s" % archive)
+			return false
+		if plan.exists: DirAccess.remove_absolute(backup)
+		return false
+	CloudSync.sync_now(false)
+	return true
 
 
 func _write_file(plan: Dictionary) -> bool:

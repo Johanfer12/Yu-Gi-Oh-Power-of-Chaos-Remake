@@ -10,8 +10,14 @@ const MARKS := {
 }
 
 
+static func kaiba_turn_prompt(game: String, d: Dictionary) -> bool:
+	return game == "kaiba" and d.get("type", -1) == 1 and d.get("msg", -1) == 0x102 and d.get("subs", []) == [{"append": 0xcc}]
+
+
 ## Texto del cuadro; con keep_marks conserva las marcas @n para dibujarlas con `runs`.
-static func format(dialogs: Array, d: Dictionary, keep_marks := false) -> String:
+static func format(dialogs: Array, d: Dictionary, keep_marks := false, game := "") -> String:
+	# Kaiba, captura 5984 de kaiba-total. Conservar el contexto en el motor.
+	if kaiba_turn_prompt(game, d): d = {"msg": 0xcc}
 	var raw := _compose(dialogs, d)
 	var pages: PackedStringArray = []
 	for page in raw.split("<HR>", false):

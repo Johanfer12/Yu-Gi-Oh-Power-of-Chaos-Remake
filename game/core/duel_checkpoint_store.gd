@@ -14,7 +14,11 @@ static func exists(directory: String) -> bool:
 
 
 static func read(directory: String) -> Dictionary:
-	var path := _path(directory)
+	return read_path(_path(directory))
+
+
+## Permite validar una descarga antes de sustituir el duelo en curso.
+static func read_path(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)

@@ -116,7 +116,9 @@ static func timings(kind: String, event: Dictionary = {}) -> int:
 		"fusion": return 160 # 438da0 +4;439d20 termina contador>0x27f.
 		"dice": return 128 # -256,+8;438fb0 termina contador>=0x300.
 		"coin": return 128 if int(event.get("op", 0xe0)) == 0xe1 else 96
-		"destiny_board": return 178 if event.get("game", "yugi") == "kaiba" else 176 # Ka439770 setle; Yu43bf2c setl.
+		# Ka43e760 arranca en -4 y Ka43c000 suma 4 antes del primer dibujo (0).
+		# Ka439770 sigue ocupado en 704. El avance 177 llega a 708 y lo libera.
+		"destiny_board": return 177 if event.get("game", "yugi") == "kaiba" else 176
 		"destiny_letter": return 98 # Ka439770: contador -4,+4; ocupado hasta384 inclusive.
 	return 0
 
@@ -249,8 +251,8 @@ static func exodia_wipe_row_alpha(counter: int, row: int) -> int:
 static func _exodia(owner: Node2D, event: Dictionary, frame: int) -> void:
 	var counter := maxi(0, frame * 4)
 	exodia_particles(event, frame)
-	# 43bff0 copies surface2 (the shaded duel), never a black clear.
-	_background(owner, Color(0, 0, 0, 0.5))
+	# 43bff0 conserva la mesa ya oscurecida. Solo las vistas aisladas carecen de cortina.
+	if not event.has("opening_ticks"): _background(owner, Color(0, 0, 0, 0.5))
 	if counter < 572:
 		for n in 5:
 			var pos := exodia_card_position(n)
@@ -482,7 +484,8 @@ static func _fusion(owner: Node2D, event: Dictionary, frame: int) -> void:
 				glow.material=add
 
 static func _board(owner: Node2D, event: Dictionary, frame: int) -> void:
-	_background(owner)
+	# Kaiba ya sombreó la mesa y los márgenes antes de construir las letras.
+	if event.get("game", "") != "kaiba": _background(owner)
 	var sources: Array=event.get("sources",[])
 	for n in event.get("letters", [0, 1, 2, 3, 4]):
 		var source: Vector2=sources[n] if n<sources.size() else Vector2(400,300)
@@ -494,10 +497,14 @@ static func _board_letter(owner: Node2D, n: int, state: Dictionary) -> void:
 	var q:=int(state.q)
 	var pos: Vector2=state.pos
 	var alpha:=int(state.alpha)/256.0
+	# Ka43c1c5 toma como origen de calavera y letra la parte superior del
+	# humo ya escalado. vija.txt indica 4 píxeles y la textura mide 80 de alto.
+	var smoke_top := 0
+	if owner.game == "kaiba": smoke_top = -4 - ((80 * int(state.smoke_scale)) >> 9)
 	_sheet(owner,"vija_smoke",5,state.smoke_frame,pos-Vector2(0,4),int(state.smoke_scale)/256.0,alpha)
 	if q>=64:
 		# 43bbxx composición máscara y color desplazado; 43bcf3 por filas.
-		var letter_pos:=pos+Vector2(0,49.5)
+		var letter_pos:=pos+Vector2(0,smoke_top+49.5)
 		_sheet(owner,"vija_moji_smo",8,int(q/8)%8,letter_pos,1,alpha)
 		var letter:=_sheet(owner,"vija_moji_mask",5,n,letter_pos,1,alpha)
 		if letter:
@@ -510,7 +517,7 @@ static func _board_letter(owner: Node2D, n: int, state: Dictionary) -> void:
 			letter.scale.x=int(state.letter_width)/256.0
 			if _board_shader==null:
 				_board_shader=Shader.new()
-				_board_shader.code="shader_type canvas_item; uniform sampler2D ink; uniform float counter; uniform float amplitude; uniform float width_scale; uniform float letter_index; void fragment(){vec4 tint=COLOR; float row=floor(UV.y*37.0); float angle=mod((counter-64.0)*8.0-128.0+row*16.0,512.0); float fx=trunc(cos(angle*3.141592653589793/256.0)*65536.0); float shift=floor(fx*amplitude/65536.0); vec2 uv=vec2(UV.x-shift/(160.0*max(width_scale,0.001)),UV.y); float inside=step(letter_index/5.0,uv.x)*step(uv.x,(letter_index+1.0)/5.0); float mask=texture(TEXTURE,uv).b*inside; vec3 fill=texture(ink,vec2(fract(uv.x-counter/160.0),uv.y)).rgb; COLOR=vec4(fill*tint.rgb,mask*tint.a);}"
+				_board_shader.code="shader_type canvas_item; uniform sampler2D ink; uniform float counter; uniform float amplitude; uniform float width_scale; uniform float letter_index; uniform bool kaiba_mask; void fragment(){vec4 tint=COLOR; float row=floor(UV.y*37.0); float angle=mod((counter-64.0)*8.0-128.0+row*16.0,512.0); float fx=trunc(cos(angle*3.141592653589793/256.0)*65536.0); float shift=floor(fx*amplitude/65536.0); vec2 uv=vec2(UV.x-shift/(160.0*max(width_scale,0.001)),UV.y); float inside=step(letter_index/5.0,uv.x)*step(uv.x,(letter_index+1.0)/5.0); float mask=texture(TEXTURE,uv).b*inside; float origin=kaiba_mask?letter_index*32.0:0.0; vec3 fill=texture(ink,vec2(fract(uv.x-(counter+origin)/160.0),uv.y)).rgb; COLOR=vec4(kaiba_mask?fill:fill*tint.rgb,mask*tint.a);}"
 			var material:=ShaderMaterial.new()
 			material.shader=_board_shader
 			material.set_shader_parameter("ink",_texture(owner,"vija_moji_iro"))
@@ -518,6 +525,11 @@ static func _board_letter(owner: Node2D, n: int, state: Dictionary) -> void:
 			material.set_shader_parameter("amplitude",int(state.distortion))
 			material.set_shader_parameter("width_scale",int(state.letter_width)/256.0)
 			material.set_shader_parameter("letter_index",n)
+			# Ka43c000 desplaza la tinta sobre una superficie local de 32 px.
+			# El azul de la hoja de cinco letras sólo fija la cobertura.
+			material.set_shader_parameter("kaiba_mask",owner.game == "kaiba")
 			letter.material=material
 	if q>=32:
-		_sheet(owner,"vija_skel",5,state.bone_frame,pos+Vector2(0,24.5+int(state.bone_y)),1,alpha)
+		# Ka43c526: la calavera nace opaca. Sólo comparte el fundido de salida.
+		var bone_alpha := 1.0 if owner.game == "kaiba" and q < 64 else alpha
+		_sheet(owner,"vija_skel",5,state.bone_frame,pos+Vector2(0,smoke_top+24.5+int(state.bone_y)),1,bone_alpha)

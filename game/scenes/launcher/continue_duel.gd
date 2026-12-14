@@ -23,6 +23,8 @@ func _ready() -> void:
 	add_child(_discard)
 	# Drive puede traer el duelo de otro dispositivo o retirarlo si allí terminó.
 	CloudSync.files_replaced.connect(_reload_saved)
+	# Al importar otra partida se archiva el duelo anterior antes del guardado.
+	SaveData.saved.connect(refresh)
 	if Paths.has_data():
 		CloudSync.start_launcher_sync()
 
@@ -33,6 +35,7 @@ func _reload_saved() -> void:
 
 
 func _resume() -> void:
+	refresh()
 	if not disabled and not _saved.is_empty() and can_enter_game():
 		disabled = true
 		Game.resume_duel(_saved)

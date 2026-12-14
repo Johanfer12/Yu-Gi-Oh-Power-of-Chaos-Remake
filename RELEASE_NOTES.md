@@ -4,6 +4,11 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.1
+
+- **First Beta release — Effect & presentation fidelity.** Major parity pass across Yugi, Kaiba, and Joey covering portraits, chain waits, LP holds, coin/ritual/OK dialogs, token summons, re-attack timing, and direct effect overlays.
+- **Field Spell visual fix in Kaiba.** Fixed the Mystic Plasma Zone / field-change strobe and removed the spurious center flash during Kaiba field transitions (issue #44).
+
 ## v0.1.0-alpha.60
 
 - **Match continuation between duels.** Closing the app in the Side Deck Card Swap editor (or during Rock-Paper-Scissors) between match duels now preserves the match checkpoint, showing **Continue (Match)** with the current score in the launcher so you can resume right where you left off (issue #42).

@@ -425,7 +425,7 @@ func f577670() -> int:
 						if f543400(p, -1 if id == 0x47a else z) > 0:
 							m.set_u8(0xa133fc, 120)
 							return 0
-						if id == 0x47a: f54e250(p, z, 1)
+						f54e250(p, z, 1)
 				m.set_u16(0xa133fc, ((z + 1) << 8) | 101)
 		102:
 			for z in range(5):
@@ -1071,7 +1071,8 @@ func f570850(index: int, z: int, p: int = -1) -> int:
 	elif id == 0x2da or id == 0x536:
 		var enabled := allowed
 		allowed = 0
-		if f5451f0(p, z) == -1 and f543570(p) != -1:
+		# 5451f0 devuelve el índice corto. Sin equipo, AX = 0xffff.
+		if s16(f5451f0(p, z)) == -1 and f543570(p) != -1:
 			for target in range(5):
 				if f54f910(index, 1 - p, target) != 0:
 					allowed = enabled
@@ -1246,7 +1247,7 @@ func f574d20(p: int) -> int:
 
 func _m_battle_destroy(owner: int, z: int, id: int, index: int, opponent: int, other_z: int, other_id: int, snapshot: int, dest: int, owner_bits: int) -> void:
 	if other_id == 0x2f9: m.set_u8(DuelMem.pl(opponent) + 8, m.u8(DuelMem.pl(opponent) + 8) | 8)
-	if (id == 0x2da or id == 0x536) and f5451f0(owner, z) != -1:
+	if (id == 0x2da or id == 0x536) and s16(f5451f0(owner, z)) != -1:
 		f54e9e0(owner, z)
 		issue((owner << 15) | 0xa6, z, m.u16(snapshot), m.u16(snapshot + 2))
 		return
@@ -1291,7 +1292,7 @@ func f574420(p: int) -> int:
 			if own_damage != 0 and own_prevent == 0:
 				f54efe0(p, own_damage, (source << 8) | p, (target << 8) | defender)
 				if p != defender: _m_damage_trigger(p, defender, source, target, p, own_damage, true)
-				if f401a70(m.u16(0xa114c6 + p * 12)) == 0x2da and f5451f0(p, source) != -1 and other_prevent == 0: f54ef90(1 - p, own_damage)
+				if f401a70(m.u16(0xa114c6 + p * 12)) == 0x2da and s16(f5451f0(p, source)) != -1 and other_prevent == 0: f54ef90(1 - p, own_damage)
 			m.set_u8(0xa133f4, 1)
 			return 0
 		1:
@@ -1303,7 +1304,7 @@ func f574420(p: int) -> int:
 			if other_damage != 0 and other_prevent == 0:
 				f54efe0(defender, other_damage, (source << 8) | p, (target << 8) | defender)
 				if p != defender: _m_damage_trigger(p, defender, source, target, defender, other_damage, false)
-				if f401a70(m.u16(0xa114d2 - p * 12)) == 0x2da and f5451f0(defender, target) != -1 and own_prevent == 0: f54ef90(1 - defender, other_damage)
+				if f401a70(m.u16(0xa114d2 - p * 12)) == 0x2da and s16(f5451f0(defender, target)) != -1 and own_prevent == 0: f54ef90(1 - defender, other_damage)
 			m.set_u8(0xa133f4, 3)
 			return 0
 		10:

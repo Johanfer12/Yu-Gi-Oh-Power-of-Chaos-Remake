@@ -367,6 +367,7 @@ func _step_pointer() -> void:
 
 var _help: DuelHelp
 var _result: DuelResult
+var _checkpoint_warning: PocDialog
 
 
 ## Repeticion de este duelo (lo que graba 0x436f60): mazos, opciones, semilla y los comandos
@@ -385,11 +386,15 @@ func make_replay() -> Ydr:
 
 ## 0x4379d0 -> escena de resultado (0x435410) cuando el duelo termina y acaba el cartel.
 func _start_result() -> void:
-	if _result != null or not _duel.unported_calls.is_empty() or _duel.winner() == 0:
+	if _result != null or _checkpoint_warning != null or not _duel.unported_calls.is_empty() or _duel.winner() == 0:
 		return
 	var winner := _duel.winner()
 	# 0x53d9d0 -> 0x437440: resultado del duelo y, en match, el global.
 	Game.record_duel_result(winner)
+	_commit_result(winner)
+
+
+func _commit_result(winner: int) -> void:
 	if checkpoint_enabled:
 		var err: Error
 		if Game.duel_mode == 1 and Game.match_outcome == 0:
@@ -398,7 +403,13 @@ func _start_result() -> void:
 		else:
 			err = Checkpoint.Store.clear(Paths.save_dir)
 		if err != OK:
-			push_warning("Duel checkpoint: " + error_string(err))
+			# No avanzar al Side ni dar premios con el duelo anterior todavía activo.
+			_checkpoint_warning = preload("res://scenes/save_retry_dialog.gd").new(game)
+			_checkpoint_warning.closed.connect(func(_id: String) -> void:
+				_checkpoint_warning = null
+				_commit_result(winner), CONNECT_ONE_SHOT)
+			add_child(_checkpoint_warning)
+			return
 	# 0x435410: el cartel pasa a la escena de resultado (que lo encoge si gana; en match,
 	# siempre, junto al tablero).
 	if winner == 1 or Game.duel_mode == 1:
@@ -557,7 +568,7 @@ func _show_dialog() -> void:
 ## carta o el texto de otro mensaje en el primer "%s" (0x53fac0), un numero en el primer "%d"
 ## (0x53fb40) y "<BR>" + otro mensaje al final (0x53f9f0).
 func _dialog_text(d: Dictionary, keep_marks := true) -> String:
-	return preload("res://scenes/duel/duel_dialog_text.gd").format(_dialogs, d, keep_marks)
+	return preload("res://scenes/duel/duel_dialog_text.gd").format(_dialogs, d, keep_marks, game)
 
 
 func _answer_dialog(value: int) -> void:

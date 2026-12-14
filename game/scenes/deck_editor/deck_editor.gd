@@ -195,7 +195,6 @@ var _hover := ""                   # boton bajo el raton
 var _pressed := ""
 var _modal: Node = null
 var _new_rows := {}                 # 44f920/447ed0/44ea60: estado NEW por fila
-var _dirty := false
 var _swap := false
 var _swap_initial_main := 0
 var _swap_transition := preload("res://scenes/deck_editor/swap_arrow_transition.gd").new()
@@ -1406,30 +1405,42 @@ func _persist_edit(deck: Dictionary) -> void:
 	if _swap:
 		return
 	SaveData.set_edited_deck(game, deck.duplicate(true), _deck_valid(deck))
-	_dirty = not SaveData.save()
-	if not _dirty:
-		CloudSync.sync_now(false)
+	_save_edit(false)
 
 
 func _leave() -> void:
+	if _modal != null:
+		return
 	if _swap:
 		if not _swap_valid():
 			_message("swapdeckerror", "dlg_text_ok")
 			return
 		SaveData.set_deck(game, _deck.duplicate(true))
-		if SaveData.save():
-			CloudSync.sync_now(false)
-		Audio.play_sfx("%s/voice/internal/decide.wav" % game)   # 0x10000001
-		Game.after_swap(game)
-		return
-	if not _deck_valid(_deck):
-		_message("deckerror", "dlg_ok_ok_derr")
-		return
-	_save_settings()
-	if _dirty:
-		_persist_edit(_deck)
 	else:
-		SaveData.save()
+		if not _deck_valid(_deck):
+			_message("deckerror", "dlg_ok_ok_derr")
+			return
+		_save_settings()
+	_save_edit(true)
+
+
+func _save_edit(leaving: bool) -> void:
+	# El intercambio requiere guardar el mazo y la etapa siguiente antes de sincronizar.
+	if not SaveData.save() or (_swap and leaving and not Game.after_swap(game)):
+		# El mazo o borrador ya está en SaveData. No repetir el movimiento al reintentar.
+		var warning := preload("res://scenes/save_retry_dialog.gd").new(game)
+		warning.closed.connect(func(_id: String) -> void:
+			_modal = null
+			_save_edit(leaving), CONNECT_ONE_SHOT)
+		_open_modal(warning)
+		return
+	if not leaving or _swap:
+		CloudSync.sync_now(false)
+	if not leaving:
+		return
+	if _swap:
+		Audio.play_sfx("%s/voice/internal/decide.wav" % game)   # 0x10000001
+		return
 	Audio.play_sfx("%s/voice/internal/return.wav" % game)
 	Game.open_title(game, "deck")
 

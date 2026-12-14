@@ -44,6 +44,7 @@ var _joey_retry := false
 var _joey_wait := 0
 var _joey_counter := 0
 var _pending_record_flags := -1
+var _save_warning: PocDialog
 var _joey_keys := 0
 var _joey_pressed := false
 var _joey_released := false
@@ -145,18 +146,29 @@ func _save_cards() -> void:
 	for c in _cards:
 		if SaveData.card_count(c["id"]) < 255:
 			SaveData.add_card(c["id"])
-	_save_progress()
+	_save_progress(true)
 
 
-func _save_progress() -> void:
+func _save_progress(accepting_reward := false) -> void:
 	if _pending_record_flags >= 0:
 		_record(_pending_record_flags)
 		_pending_record_flags = -1
-	if SaveData.save():
-		CloudSync.sync_now(false)
+	if not SaveData.save():
+		# Cartas, contador y resultado ya están en memoria. Reintentar solo la escritura.
+		_save_warning = preload("res://scenes/save_retry_dialog.gd").new(game)
+		_save_warning.closed.connect(func(_id: String) -> void:
+			_save_warning = null
+			_save_progress(accepting_reward), CONNECT_ONE_SHOT)
+		add_child(_save_warning)
+		return
+	CloudSync.sync_now(false)
+	if accepting_reward:
+		_state = 7
 
 
 func _input(event: InputEvent) -> void:
+	if _save_warning != null:
+		return
 	if game == "joey" and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_joey_left_down = event.pressed
 	if _state == 5 and _board != null:
@@ -319,6 +331,8 @@ func replay_result_phase() -> String:
 
 
 func _step() -> void:
+	if _save_warning != null:
+		return
 	if game == "joey": _joey_sample_input()
 	match _state:
 		2:
@@ -367,7 +381,6 @@ func _step() -> void:
 				_spawn_sparks()
 				if _t >= (_cards.size() + 4) * 0x100 and _clicked:
 					_save_cards()
-					_state = 7
 		7:
 			for label in _names:
 				label.visible = false
@@ -422,10 +435,9 @@ func _joey_focus(index: int) -> void:
 		get_viewport().warp_mouse(get_global_transform_with_canvas() * _joey_pointer)
 
 func _joey_accept() -> void:
-	if _state == 6:
+	if _state == 6 and _save_warning == null:
 		SaveData.set_native_option_byte(0x10ed, _joey_counter)
 		_save_cards()
-	_state = 7
 
 func _joey_reward_step() -> void:
 	if not _joey_reward_ready:

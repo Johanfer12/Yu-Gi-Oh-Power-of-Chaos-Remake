@@ -29,8 +29,12 @@ static func valid(value: Variant) -> bool:
 static func read(path: String) -> Variant:
 	if not FileAccess.file_exists(path):
 		return null
+	return parse_save(FileAccess.get_file_as_string(path))
+
+
+static func parse_save(text: String) -> Variant:
 	var parser := JSON.new()
-	return parser.data if parser.parse(FileAccess.get_file_as_string(path)) == OK else null
+	return parser.data if parser.parse(text) == OK else null
 
 
 static func load_save(path: String) -> Dictionary:

@@ -558,7 +558,7 @@ func f4052b0() -> int:
 				if visual_card_index(p, z) < 0:
 					finish()
 				else:
-					present("destroy_effect", {"p": p, "zone": z, "card": f401a70(visual_card_index(p, z))})
+					present("destroy_effect", {"p": p, "zone": z, "card": f401a70(visual_card_index(p, z)), "source_op": 0x79})
 		2:
 			f541cb0(DuelMem.MOVING_CARD, zone)
 			var source := animation_location(p, z, 0, m.u8(zone + 6))

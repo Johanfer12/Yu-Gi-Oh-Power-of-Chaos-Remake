@@ -14,13 +14,12 @@ shader_type canvas_item;
 uniform float displacement = 0.0;
 uniform float height_pixels = 600.0;
 void fragment() {
-	vec4 pixel = texture(TEXTURE, UV);
+	// COLOR ya contiene la muestra de la textura y la modulación del lienzo.
 	float y = floor(UV.y * height_pixels);
 	float distance_from_center = abs(y - height_pixels * 0.5);
 	// 4160a0: dos regiones exteriores y 32 filas de alpha 0,8,...,248.
 	float row = floor(distance_from_center - displacement);
-	pixel.a *= clamp(row / 32.0, 0.0, 1.0);
-	COLOR *= pixel;
+	COLOR.a *= clamp(row / 32.0, 0.0, 1.0);
 }
 """
 
@@ -49,7 +48,19 @@ func _init() -> void:
 	shader.code = WIPE_CODE
 	_wipe.shader = shader
 	var joey_shader := Shader.new()
-	joey_shader.code = "shader_type canvas_item; uniform sampler2D target_image : filter_nearest, repeat_disable; uniform sampler2D brush_mask : filter_nearest, repeat_disable; void fragment() { COLOR *= mix(texture(TEXTURE, UV), texture(target_image, UV), texture(brush_mask, UV).r); }"
+	joey_shader.code = """
+shader_type canvas_item;
+uniform sampler2D target_image : filter_nearest, repeat_disable;
+uniform sampler2D brush_mask : filter_nearest, repeat_disable;
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {
+	// Una sola muestra por terreno. COLOR en fragment ya lleva la textura anterior.
+	COLOR = tint * mix(texture(TEXTURE, UV), texture(target_image, UV), texture(brush_mask, UV).r);
+}
+"""
 	_joey_wipe.shader = joey_shader
 	_kaiba_wipe.shader = joey_shader
 	add_child(_base)
@@ -127,11 +138,16 @@ func _refresh(duel: Duel, game: String, tick: int, native: bool) -> void:
 		_base.texture = intermediate_texture(game)
 	if target_terrain == current_terrain: return
 	var counter := maxi(0, tick - _start_tick) * 8
+	# Y435cc0 ya ha avanzado ocho unidades en el primer dibujo del cambio.
+	if game == "yugi": counter += 8
 	if counter == _last_counter: return
 	_last_counter = counter
 	if game == "kaiba":
 		# 436180 dibuja después de cada actualización435fb0. Agrupar ticks no
 		# permite saltarse llamadas MT; la máscara y los dibujos intermedios se cachean.
+		# En ambos duelos 0x11 la primera extracción (contador 24) se ve en +2.
+		# La vista recibe el cambio un tick después de ejecutar la orden.
+		counter += 16
 		_kaiba_transition.advance(counter)
 		if counter >= 384:
 			current_terrain = target_terrain
@@ -140,7 +156,7 @@ func _refresh(duel: Duel, game: String, tick: int, native: bool) -> void:
 		_base.visible = false
 		_field.texture = texture_for(game, previous_terrain)
 		_field.visible = _field.texture != null
-		_field.material = _kaiba_wipe if counter / 8 & 1 else null
+		_field.material = _kaiba_wipe
 		_kaiba_wipe.set_shader_parameter("target_image", texture_for(game, target_terrain))
 		_kaiba_wipe.set_shader_parameter("brush_mask", _kaiba_transition.texture)
 		return
@@ -181,8 +197,11 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 	result["mode"] = "field_change"
 	result["frames"] = CHANGE_FRAMES
 	result["terrain"] = int(event.get("a", terrain(duel))) & 15
-	if event.get("game", "") == "joey" and result["terrain"] == 0:
-		result["frames"] = 50 # 449120: al392 salta contador640; siguiente update libera.
+	if result["terrain"] == 0:
+		# Yugi 435a30 y Kaiba 436000 saltan de 384 a 640 sin dibujar el
+		# rótulo. Con los dos pasos de la orden 11 son 50 ticks en total.
+		# Joey 449120 hace el salto en 392 y libera en el siguiente avance.
+		result["frames"] = 50 if event.get("game", "") == "joey" else 48
 	return result
 
 static func _sprite(owner: Node2D, texture: Texture2D, factor: float, alpha: float) -> Sprite2D:
@@ -200,10 +219,12 @@ static func render(owner: Node2D, event: Dictionary, frame: int) -> bool:
 	var counter := frame * 8
 	var id := int(event.get("terrain", 0))
 	var game: String = str(event.get("game", owner.game))
-	if counter >= 64 and counter < 320:
+	# Y435a30 dibuja fie_eye en el centro entre 64 y 320; Ka436000 solo dibuja el rótulo en 384..640
+	# (fie_tri1/2 en field.txt de Kaiba son los triángulos de esquina de 436180, no un destello central).
+	if game == "yugi" and counter >= 64 and counter < 320:
 		var value := counter - 64
 		if id == 0: value = 256 - value
-		var texture := _texture(game, "fie_tri2" if game == "kaiba" else "fie_eye") if game != "joey" else null
+		var texture := _texture(game, "fie_eye")
 		if texture != null:
 			var alpha := (Math.cos_fx(value - 128) >> 8) / 256.0
 			var sprite := _sprite(owner, texture, 1, alpha)

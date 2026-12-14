@@ -45,6 +45,7 @@ var _text := ""
 var _lines: Array[String] = []   # etiquetas de las opciones (tipos 2/3)
 var _height := 0
 var _text_height := 0
+var _turn_padding := 0
 ## +0x14: 0x100 al crearse y baja 0x20 por fotograma hasta 0 (la ventana atiende al raton).
 var _t := 0x100
 ## Tick en que termino de abrirse: Kaiba espera el deslizamiento al botón.
@@ -63,6 +64,7 @@ var _native_tick := 0
 var _text_width := TEXT_WIDTH
 var _feedback := 0
 var _feedback_item := -1
+var _position_pressed := false
 var _joey_option_hover := -1
 var _joey_option_ticks := 0
 var _joey_option_font: Font
@@ -98,7 +100,7 @@ func captures_board_hover(point: Vector2) -> bool:
 
 ## Yugi 4308f0 publica la miniatura de posición al mismo panel que las cartas del tablero.
 func position_preview(point: Vector2) -> int:
-	if game != "yugi" or type != 6 or _feedback > 0: return -2
+	if game not in ["yugi", "joey"] or type != 6 or _feedback > 0: return -2
 	var item := _pick(point - position)
 	if item < 0: return -2
 	return -1 if item == 1 and data.get("defense_face_down", false) else int(data.get("card", 0))
@@ -163,6 +165,11 @@ func setup(scene_node: Node, the_duel: Duel, game_id: String, text: String) -> v
 		extra = _lines.size() * OPTION_STEP + 4
 	_height = (TOP_PAD + 13 + _text_height + extra + 12) / 13 * 13
 	if game == "kaiba":
+		# Kaiba-total 5984 conserva el espacio del contexto en blanco.
+		# La pregunta queda centrada entre los bordes del marco.
+		if DialogText.kaiba_turn_prompt(game, data):
+			_text_height += line_step
+			_turn_padding = (line_step + 1) / 2
 		_height = _text_height + 12 + (16 if type == 1 else 0)
 		_height += _lines.size() * OPTION_STEP if type in [2, 3] else {6: 100, 7: 50, 8: 40, 9: 40}.get(type, 0)
 		_height += _height & 1 # 467ad0: alto par.
@@ -185,6 +192,10 @@ func setup(scene_node: Node, the_duel: Duel, game_id: String, text: String) -> v
 		if up and side:
 			_interior_width = up.get_width() - 2 * (14 + side.get_width())
 	_build_items()
+	# Y4326a0 / Ka432be0 / Jo441780: el cuadro de ritual sube la mitad de su altura
+	# (in_ECX[8] -= in_ECX[0xc] / 2) para no tapar la fila de monstruos propia.
+	if type == 9:
+		position.y -= _height / 2
 	if _icons != null:
 		_icon_layer = Node2D.new()
 		_icon_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -303,7 +314,11 @@ var _key_item := 0
 
 func _glide_start(index := 0, keyboard := false) -> void:
 	if _items.is_empty(): return
-	var from := _pointer + position if _pointer.x > -999 else get_viewport().get_mouse_position()
+	# Antes del primer evento local, heredar la posición que ya dibuja la mesa.
+	# El viewport puede seguir apuntando al ratón físico durante una repetición.
+	var from: Vector2 = _pointer + position
+	if _pointer.x <= -999:
+		from = scene._pointer_pos if scene != null and "_pointer_pos" in scene else get_viewport().get_mouse_position()
 	var r: Rect2 = _items[index]["rect"]
 	if keyboard:
 		PointerGlide.request(from, r.get_center() + position, game)
@@ -360,7 +375,7 @@ func _activate_item(index: int) -> void:
 			PointerGlide.cancel()
 		return
 	var kind: String = _items[index].kind
-	if kind == "button" or (game in ["kaiba", "joey"] and kind == "option") or (game == "yugi" and type == 6):
+	if kind == "button" or kind == "coin" or (game in ["kaiba", "joey"] and kind == "option") or (game in ["yugi", "joey"] and type == 6):
 		_feedback_item = index
 		_feedback = 256
 	else:
@@ -368,7 +383,9 @@ func _activate_item(index: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if _t == 0 and type in [8, 9]:
+	# Y42ff70 descuenta 0x20 antes de que Y430bc0 consulte la selección.
+	# El último tick de apertura ya admite la pulsación del descarte.
+	if type in [8, 9] and (_t == 0 or (game == "yugi" and _t == 0x20)):
 		_selection_press_bits |= duel.m.u32(0xa114a8)
 	_clock += NativeClock.ticks(delta)
 	while _clock >= 1.0:
@@ -378,11 +395,18 @@ func _process(delta: float) -> void:
 		if _icons != null and _t == 0 and _icons.tick():
 			_request_answer(_icons.answer)
 			return
-		if _feedback > 0:
+		# 4308f0 inicia el destello en 256. Como al confirmar por teclado,
+		# los 16 ticks de 410030 se cuentan después del tick de pulsación.
+		if _position_pressed:
+			_position_pressed = false
+		elif _feedback > 0:
 			var option: bool = _items[_feedback_item].kind == "option"
 			# En Yugi, 4302e0 resta 0x40 por tick a OK/Sí/No. Para la carta de
 			# posición, 410030 resta 0x10 antes de que 4309a0 cierre.
-			if game == "yugi": _feedback -= 16 if type == 6 else 64
+			# Joey 43e0b7: la posición de la Flauta y el ritual también responde en +16.
+			# Moneda (Y430b30/Ka4310f0/Jo440f70): 16 ticks de parpadeo (0xf < contador) antes de cerrar.
+			if type == 7 or (game in ["yugi", "joey"] and type == 6): _feedback -= 16
+			elif game == "yugi": _feedback -= 64
 			else: _feedback -= (64 if option else 32) if game == "joey" else (32 if option else 64)
 			if _feedback <= 0:
 				_request_answer(int(_items[_feedback_item].answer))
@@ -477,12 +501,22 @@ func _input(event: InputEvent) -> void:
 	# el flanco antes de _process, cuando aún queda el último paso de 0x20.
 	if game == "yugi" and type in [0, 1] and _t == 0x20 and event is InputEventMouseButton \
 			and event.button_index == MOUSE_BUTTON_LEFT:
+		# 564250, aviso de Polimerización. En yugi-showcase2 el clic 5622
+		# aún pertenece a la apertura. Solo el de 5634 confirma la lista.
+		if int(data.get("msg", -1)) == 0x5b: return
 		_pressed = _pick(event.position - position, true) if event.pressed else -1
 		get_viewport().set_input_as_handled()
 		return
 	if _feedback > 0 or _t != 0 or (_icons != null and _icons.complete): return
-	# Kaiba espera seis ticks de deslizamiento para el botón. El marco admite arrastre.
-	if game == "kaiba" and _native_tick - _opened_tick < 6 and event is InputEventMouseButton \
+	# Joey lee los botones tras el primer cuadro abierto. El clic de apertura
+	# todavía se ignora (Gravity Bind, pulsaciones +6 y +18).
+	# El puntero táctil ya sintetiza un toque completo cuando está visible.
+	if game == "joey" and type == 1 and _native_tick == _opened_tick and event is InputEventMouseButton \
+			and not bool(event.get_meta("platform_touch", false)):
+		return
+	# Kaiba 430370 acepta OK y Sí/No al completar la apertura aunque el cursor siga en movimiento
+	# (Waboku 258: alta 2039, clic 2047; kaiba_flip 39: alta 1102, clic 1110, respuesta 1115).
+	if game == "kaiba" and type not in [0, 1] and _native_tick - _opened_tick < 6 and event is InputEventMouseButton \
 			and _pick(event.position - position) >= 0: return
 	if event is InputEventKey and event.pressed and not event.echo and type not in [8, 9]:
 		# La ventana consume el evento antes de que llegue al autoload: anotar su actividad.
@@ -490,7 +524,9 @@ func _input(event: InputEvent) -> void:
 		_keys |= preload("res://core/duel_input.gd").slots(event, game)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
-		if not PointerGlide.drove(event.position):
+		# 45ff70 compara las dos coordenadas enteras. Un píxel de movimiento
+		# real ya interrumpe el deslizamiento, incluso al pulsar sobre el destino.
+		if not _glide.is_empty() and event.position.round() != Vector2(_glide["at"]).round() or not PointerGlide.drove(event.position):
 			PointerGlide.cancel()
 			_glide = {}
 		if _dragging:
@@ -500,7 +536,14 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		_pointer = event.position - position
 		_hover = _pick(_pointer)
-		# Solo táctil: en Yugi y Joey los selectores 8/9 (descarte, materiales de ritual) tapan la
+		# Joey, ritual de Renunciado: el original acepta el clic en la fila propia
+		# incluso bajo el borde del diálogo (369,352 en el tick 1623).
+		if game == "joey" and type == 9 and not _dragging and event.button_index == MOUSE_BUTTON_LEFT \
+				and scene.has_method("_hit_card"):
+			var ritual_card: Dictionary = scene._hit_card(event.position)
+			if ritual_card.get("p", -1) == 0 and ritual_card.get("loc", -1) == 0:
+				return
+		# En Yugi y Joey los selectores 8/9 (descarte, materiales de ritual) tapan la
 		# fila de monstruos propia. Un toque sobre una carta del tablero la elige en vez de agarrar
 		# el marco; el arrastre sigue desde las zonas del marco sin carta debajo.
 		if type in [8, 9] and _hover < 0 and bool(event.get_meta("platform_touch", false)) \
@@ -513,7 +556,11 @@ func _input(event: InputEvent) -> void:
 			and preload("res://core/touch_input.gd").outside(event, _over_window(_pointer) or _hover >= 0)
 		if event.button_index == MOUSE_BUTTON_LEFT and not outside:
 			if event.pressed:
-				if (_icons != null or (game == "yugi" and type == 6)) and _hover >= 0:
+				if _hover >= 0 and not _glide.is_empty():
+					_glide = {}
+					PointerGlide.cancel()
+				if (_icons != null or type == 7 or (game in ["yugi", "joey"] and type == 6)) and _hover >= 0:
+					_position_pressed = type in [6, 7]
 					_activate_item(_hover)
 					get_viewport().set_input_as_handled()
 					return
@@ -661,7 +708,9 @@ func _draw_kaiba() -> void:
 	if down: draw_texture(down, Vector2(CENTER.x - down.get_width() / 2, _bottom() - 25))
 	if _t != 0 or zoom != Vector2.ONE: return
 	var font := ThemeDB.fallback_font
-	if _text != "": _draw_text(font, _text, Vector2(CENTER.x - _text_width / 2.0, top + 6), _text_width)
+	if _text != "":
+		var pad := 6 + _turn_padding
+		_draw_text(font, _text, Vector2(CENTER.x - _text_width / 2.0, top + pad), _text_width)
 	for i in _items.size(): _draw_item(i, font)
 	if type == 8: _draw_cards()
 	if type == 9: _draw_stars()
@@ -738,8 +787,10 @@ func _draw_item(i: int, font: Font) -> void:
 		"coin":
 			var tex: Texture2D = it["tex"][0]
 			if tex != null:
-				# FUN_004312f0: opaca la senalada, el resto con alfa 0x80.
-				var a := 1.0 if _hover == i else 128.0 / 255.0
+				# Y4312f0/Ka4318e0/Jo441000: opaca la senalada, el resto con alfa 0x80;
+				# al confirmar parpadea cada 2 ticks ((contador & 2) == 0).
+				var lit := (_feedback_item == i and (((256 - _feedback) >> 4) & 2) == 0) if _feedback > 0 else (_hover == i)
+				var a := 1.0 if lit else 128.0 / 255.0
 				draw_texture_rect_region(tex, r, Rect2(int(it["cell"]) * r.size.x, 0, r.size.x, r.size.y), Color(1, 1, 1, a))
 
 ## 43e9c0: el separador superior solamente se repite en la opción activa.
@@ -866,7 +917,8 @@ func _draw_cards() -> void:
 		draw_texture_rect(tex, Rect2(CENTER.x - width / 2 + 50 - 12 + i * step, _bottom() - 43, 25, 36), false)
 
 
-## 0x431590: una estrella por nivel; las ultimas FUN_0056aef0 (byte 0xa15fe1) con level2.
+## Y431590 / Ka431b80: una estrella por nivel alineada al borde izquierdo interior;
+## las ultimas FUN_0056aef0 (byte 0xa15fe1) con level2.
 func _draw_stars() -> void:
 	var level := int(data.get("level", 0))
 	var rest := duel.m.u8(0xa15fe1)
@@ -876,10 +928,13 @@ func _draw_stars() -> void:
 		return
 	var w := int(star.get_size().x)
 	var step := w + 2
-	var x0 := CENTER.x - (level * step - 2) / 2
+	if _interior_width - w < level * step:
+		step = (_interior_width - w) / level
+	var x0 := CENTER.x - _interior_width / 2
+	var y := _bottom() - 25 - int(star.get_size().y) / 2
 	for i in level:
 		var tex := star2 if level - rest <= i and star2 != null else star
-		draw_texture(tex, Vector2(x0 + i * step, _bottom() - 35))
+		draw_texture(tex, Vector2(x0 + i * step, y))
 
 
 func _draw_icons() -> void:

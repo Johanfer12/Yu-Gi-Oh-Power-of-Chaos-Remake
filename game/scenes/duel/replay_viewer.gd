@@ -77,6 +77,8 @@ var _preview_from_rival_hand := false
 var _rival_hand_face_up := false
 var _preview_hover_point := Vector2(-9999, -9999)
 var _preview_hover_ticks := 0
+var _preview_left_card := false
+var _preview_last_target := -2
 var _dialog_box: Node2D
 ## Joey 41b050 llegado del motor en este tick (normal_duel._collect_events).
 var _detail_this_tick := false
@@ -418,9 +420,10 @@ func _detail_event(data: Dictionary) -> void:
 		card_id = int(args[0])
 	else:
 		return
-	# Si el motor escribe el panel en el mismo tick que el puntero, volver a consultar
-	# el puntero quieto en el siguiente tick. Si se mueve, el contador empieza de nuevo.
-	if game in ["yugi", "kaiba"] and _preview_hover_ticks == 4:
+	# Ka437e50 solo dispara al pasar de 3 a 4. Si la orden 72 escribe
+	# el panel ese mismo tick, el puntero quieto no debe taparla después.
+	# Yugi conserva la segunda consulta de la tanda 7-9.
+	if game == "yugi" and _preview_hover_ticks == 4:
 		_preview_hover_ticks = 3
 	_set_preview(card_id)
 
@@ -585,7 +588,8 @@ func _tick_preview_hover() -> void:
 	var preview := -2
 	var from_rival_hand := false
 	# Yu4378a0/Ka437e50 consultan primero el cuadro y después el tablero.
-	if classic and is_instance_valid(_dialog_box):
+	if is_instance_valid(_dialog_box) and (classic or (game == "joey" and _dialog_box.type == 6)):
+		if game == "joey" and _dialog_box._t > 0: return
 		preview = _dialog_box.position_preview(_pointer_pos)
 		if preview == -2 and _dialog_box.captures_board_hover(_pointer_pos): return
 	if preview == -2:
@@ -593,9 +597,17 @@ func _tick_preview_hover() -> void:
 		if not hover.is_empty():
 			preview = int(hover.id) if hover.known else -1
 			from_rival_hand = _is_rival_hand_card(hover)
-	# Los clásicos solo observan la posición y avanzan el contador si hay una carta debajo.
-	if classic and preview == -2: return
-	if _pointer_pos != _preview_hover_point:
+	# Yu4378a0, Ka437e50 y Jo44dbc0 solo actualizan posición y contador
+	# sobre una carta. Pasar por una zona vacía no rearma el mismo objetivo.
+	if preview == -2:
+		if game == "joey" and _pointer_pos != _preview_hover_point: _preview_left_card = true
+		return
+	# La mano se recoloca. Al regresar a la misma coordenada, una carta
+	# distinta requiere sus cuatro consultas aunque la posición coincida.
+	var replaced := _preview_left_card and preview != _preview_last_target
+	_preview_left_card = false
+	_preview_last_target = preview
+	if _pointer_pos != _preview_hover_point or replaced:
 		_preview_hover_point = _pointer_pos
 		_preview_hover_ticks = 0
 	else:
@@ -604,7 +616,7 @@ func _tick_preview_hover() -> void:
 	# Jo44dd00 consulta el puntero antes de 5c0000. El duelo normal de Joey recorre el motor
 	# primero y conserva su carta (Red Medicine). Yu/Ka ya consultan en orden nativo.
 	if detail: return
-	if preview != -2: _set_preview(preview, from_rival_hand)
+	_set_preview(preview, from_rival_hand)
 
 
 static func _is_rival_hand_card(card: Dictionary) -> bool:
