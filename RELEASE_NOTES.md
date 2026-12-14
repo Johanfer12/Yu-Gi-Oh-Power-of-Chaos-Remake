@@ -4,10 +4,19 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.2
+
+- **Custom asset & HD texture packs (.zip).** Open **Import more resources -> Asset packs** on Windows or Android to import `.zip` packs with HD card artwork, custom sleeves, playmats, UI graphics or voices. Packs apply non-destructively over your imported games with enable/disable toggles, priority ordering, and a built-in guide link (`docs/CUSTOM_PACKS.md`).
+- **Launcher visual redesign.** Added an Egyptian-themed scrolling background pattern, Cinzel Decorative headings with metallic gold shading, forged-gold rounded buttons and dialogs, unified close medallions and golden dividers across all modals, and adaptive HiDPI rendering for sharp visuals on 1080p/4K monitors and Android phones.
+
 ## v0.1.0-beta.1
 
-- **First Beta release — Effect & presentation fidelity.** Major parity pass across Yugi, Kaiba, and Joey covering portraits, chain waits, LP holds, coin/ritual/OK dialogs, token summons, re-attack timing, and direct effect overlays.
-- **Field Spell visual fix in Kaiba.** Fixed the Mystic Plasma Zone / field-change strobe and removed the spurious center flash during Kaiba field transitions (issue #44).
+**We are now moving from Alpha to Beta!** After verifying all 516 cards on both sides across Yugi, Kaiba, and Joey along with 40 full duels and 28,828 aligned captures against the originals, Power of Chaos Remake enters its first Beta milestone.
+
+- **Field Spell visual fix in Kaiba (issue #44).** Fixed the Mystic Plasma Zone / field-change strobe and removed the spurious center flash during Kaiba field transitions.
+- **Save & Google Drive protection.** Hardened duel checkpoint recovery, match rewards, and Drive sync on Windows and Android, adding a retry dialog when a save cannot be written.
+- **Effect, portrait & timing fidelity across all three games.** Synchronized Exodia, Destiny Board, Fusion, coin/dice rolls, Ground Collapse blocked zones, chain waits, LP hold timing, sacrifice markers under portraits, direct destruction/portrait overlays, re-attack timing, muted portrait lifetimes, and Joey's token/special-summon timing.
+- **Dialogs, input & card rules.** Shifted the Ritual tribute dialog up with native star alignment (clearing the monster row), added the 16-tick coin-call blink, accepted immediate OK/Yes clicks in Kaiba (Waboku/Flip), centered Kaiba's turn prompt, preserved Polymerization's fusion preview/prompt in Yugi, and fixed Relinquished, Amazoness, hand reveal, and detail panel updates.
 
 ## v0.1.0-alpha.60
 

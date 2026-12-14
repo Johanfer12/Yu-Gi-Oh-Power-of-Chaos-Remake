@@ -101,6 +101,10 @@ func resources_path() -> String:
 	return storage_dir.path_join("resources")
 
 
+func packs_dir() -> String:
+	return storage_dir.path_join("packs")
+
+
 func _legacy_root() -> String:
 	var override := cmdline_value("legacy-root")
 	return override if override != "" else ProjectSettings.globalize_path("user://")

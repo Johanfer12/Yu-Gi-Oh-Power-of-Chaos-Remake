@@ -61,13 +61,16 @@ static func normalize(event: Dictionary, duel: Duel) -> Dictionary:
 			# motor espera a la animacion, de modo que consumirlas al preparar el efecto deja el
 			# generador igual que repartirlas tick a tick (suponiendo que no se salten dibujos).
 			var rng: MsvcRand = duel.engine.rng if (duel is JoeyPresentationAdapter and duel.engine != null) else duel.rng
+			# 4394a0/523740 siempre consumen por las filas nativas de la miniatura (72 ataque, 50 defensa),
+			# incluso si un pack HD aporta una textura de mayor resolucion.
+			var native_rows := 50 if (flags & 1) != 0 else 72
 			var jitters: Array = []
 			for tick in 41:
 				var offsets := PackedInt32Array()
 				var counter := tick * 8
 				if counter > 63 and counter < 320:
 					var width := Math.cos_fx(counter - 192) >> 13
-					for row in image.get_height():
+					for row in native_rows:
 						var offset := 0
 						if width > 0:
 							offset = rng.rand() % width - width / 2
@@ -636,14 +639,20 @@ static func _special(owner: Node2D, event: Dictionary, counter: int) -> void:
 		material.shader = _white_card
 		var rows: PackedInt32Array = event["special_jitters"][counter / 8]
 		var size := texture.get_size()
-		for row in int(size.y):
+		var defense := (int(event.get("flags", 0)) & 1) != 0
+		var target_size := Vector2(72.0, 50.0) if defense else Vector2(50.0, 72.0)
+		var row_count := rows.size()
+		var scale_xy := target_size / size
+		var strip_src_h := size.y / float(row_count)
+		for row in row_count:
 			var sprite := Sprite2D.new()
 			sprite.texture = texture
 			sprite.material = material
 			sprite.region_enabled = true
 			sprite.region_filter_clip_enabled = true
-			sprite.region_rect = Rect2(0, row, size.x, 1)
-			sprite.position = center - size / 2 + Vector2(size.x / 2 + rows[row], row + 0.5)
+			sprite.region_rect = Rect2(0, row * strip_src_h, size.x, strip_src_h)
+			sprite.scale = scale_xy
+			sprite.position = center - target_size / 2 + Vector2(target_size.x / 2 + rows[row], row + 0.5)
 			owner.add_child(sprite)
 	if counter < 192:
 		var color := "d" if int(event.get("flags", 0)) & 1 else "a"

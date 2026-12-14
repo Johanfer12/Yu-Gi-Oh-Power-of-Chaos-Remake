@@ -42,6 +42,14 @@ const COPY := {
 		"Collega Google Drive o sincronizza i salvataggi.",
 		"Google Drive の連携やセーブデータの同期を行います。",
 	],
+	"packs": [
+		"Importar o gestionar packs de texturas HD y assets personalizados (.zip).",
+		"Import or manage HD texture and custom asset packs (.zip).",
+		"HD-Texturpakete und benutzerdefinierte Assets (.zip) importieren oder verwalten.",
+		"Importer ou gérer des packs de textures HD et assets personnalisés (.zip).",
+		"Importa o gestisci pacchetti di texture HD e asset personalizzati (.zip).",
+		"HDテクスチャやカスタムアセットパック（.zip）をインポート・管理します。",
+	],
 	"exit": [
 		"Cerrar el juego.",
 		"Close the game.",

@@ -6,15 +6,15 @@
 
 **English** | [Español](README.es.md)
 
-[![Download EXE for Windows](https://img.shields.io/badge/Download_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.1/PowerOfChaos.exe)
+[![Download EXE for Windows](https://img.shields.io/badge/Download_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.2/PowerOfChaos.exe)
 
-[![Download Android APK ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.1/PowerOfChaos-Android.apk) [![Download Android APK ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.1/PowerOfChaos-Android-ARMv7.apk)
+[![Download Android APK ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.2/PowerOfChaos-Android.apk) [![Download Android APK ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.2/PowerOfChaos-Android-ARMv7.apk)
 
-**Direct download · Windows · v0.1.0-beta.1 preview · No ZIP required**
+**Direct download · Windows · v0.1.0-beta.2 preview · No ZIP required**
 
 **Bring your Power of Chaos games together in one modern Windows launcher.**
 
-**New in 0.1.0-beta.1.** First beta release: major effect, dialog, portrait, and timing fidelity pass across all three games, plus the Kaiba Field Spell visual fix (issue #44). [Release notes](RELEASE_NOTES.md)
+**New in 0.1.0-beta.2.** Custom `.zip` asset and HD texture packs on PC and Android, plus a forged-gold Egyptian visual redesign of the launcher with adaptive HiDPI sharpness. [Release notes](RELEASE_NOTES.md)
 
 ## Contents
 
@@ -44,6 +44,7 @@
 - **Optional Google Drive sync.** Link your account from the cloud button next to Exit to sync your save, decks, saved replays and the duel in progress between PC and Android. Start a duel on one device and continue it on the other. See the [privacy policy](docs/PRIVACY.md).
 - **16:9 decorative side panels.** Widescreen decorations surround the original 4:3 duel area in the supported Yugi, Kaiba and Joey views, each with its own background.
 - **Your own duel backgrounds.** Open **Import more resources → Import duel background** and choose a PNG, JPEG or WebP. It fills the space around the board with a centered crop, without stretching. The same menu restores the original backgrounds.
+- **Custom asset & HD texture packs (`.zip`).** Open **Import more resources → Asset packs** on Windows or Android to import `.zip` packs with HD card artwork, custom sleeves, playmats, UI graphics or voices. Packs layer non-destructively over your imported games, with enable/disable toggles and priority ordering. See the [custom asset packs guide](docs/CUSTOM_PACKS.md).
 - **All three games in one place.** Yugi the Destiny, Kaiba the Revenge and Joey the Passion share one launcher. Import just one to start and add the others whenever you want.
 - **Shared collection, separate decks.** Keep your cards across games with the original compatibility: Yugi uses its own catalog, Kaiba also uses Yugi cards, and Joey uses all three. Each title keeps its active deck.
 - **Choose your pace and display.** Select 30 FPS, 60 FPS or your display refresh rate, choose stretched, original 4:3 or decorative backgrounds, and play at normal or 2× speed.
@@ -95,7 +96,7 @@ Select your ISO images or installed game folders, then choose:
 
 **Android setup is handled by the launcher.** The public APK is built and signed by GitHub Actions; the launcher prepares the resource pack locally. No account, Android SDK, JDK, signing-key setup or author signing key is needed for this normal workflow. Install the APK, open it and select your `.pck` once. Later compatible updates keep those resources and your saves. [Prepare your Android files](#build-your-android-apk).
 
-Your ISO images and converted resources stay on your computer; no original game data is included in the download. Joey's networking has been tested between **PC and PC**, and between **PC and Android**. This is still an alpha: feedback, bug reports and testing on other editions and devices are welcome.
+Your ISO images and converted resources stay on your computer; no original game data is included in the download. Joey's networking has been tested between **PC and PC**, and between **PC and Android**. This is a beta preview: feedback, bug reports and testing on other editions and devices are welcome.
 
 ## Launcher screenshots
 
@@ -128,14 +129,14 @@ You provide a compatible copy of the game you want to play. The launcher reads i
 - **Keep your files local.** Your disc images, extracted resources and saved games are not uploaded to GitHub or a conversion service.
 - **Add games without starting over.** Later imports preserve previously prepared games and existing remake saves.
 - **Choose your language.** The launcher offers English, Spanish, German, French, Italian and Japanese, selects a supported system language on first use and remembers your preference.
-- **A launcher made for this project.** Original launcher music, gold-accented controls, a custom application icon, volume settings and quick access to your games.
+- **A launcher made for this project.** Egyptian-themed scrolling background, forged-gold controls and dialogs that adapt crisply to any screen resolution (1080p/4K monitors and Android phones), original launcher music, a custom application icon, volume settings and quick access to your games.
 - **A maintainable engine.** Gameplay runs in Godot rather than by patching or launching the original Windows executables. Original resources are supplied separately by each player.
 
 "Remake" refers to the engine reconstruction. It does not mean the original card illustrations, voices or music have been redrawn or re-recorded.
 
 ## Get started on Windows
 
-1. [Download **`PowerOfChaos.exe`** directly](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.1/PowerOfChaos.exe). Development builds are also available in [Actions](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/actions/workflows/build-windows.yml).
+1. [Download **`PowerOfChaos.exe`** directly](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.2/PowerOfChaos.exe). Development builds are also available in [Actions](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/actions/workflows/build-windows.yml).
 2. Put the EXE in a folder where you want to keep the launcher and its saves, then open it.
 3. In **ADD YOUR RESOURCES**, move over the game you want to add and choose **ISO** or **Folder**.
 4. Select a compatible disc image or installed game folder, then click **Build** and wait for conversion to finish.
@@ -178,6 +179,7 @@ The importer validates supported executable profiles and rejects unsupported rev
 | Files | Location relative to the EXE |
 | --- | --- |
 | Converted WebP/OGG resources and engine data | `PoC Data/resources/` |
+| Custom asset & HD texture packs | `PoC Data/packs/` |
 | Remake saves | `PoC Data/saves/` |
 | Launcher settings | `PoC Data/content.cfg` |
 | Bundled conversion tools and licenses | `PoC Data/tools/` |
