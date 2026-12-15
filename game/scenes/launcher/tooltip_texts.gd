@@ -50,6 +50,14 @@ const COPY := {
 		"Installa, attiva e ordina i mod.",
 		"MODのインストール、有効化、並べ替えを行います。",
 	],
+	"packs": [
+		"Importar o gestionar packs de texturas HD y assets personalizados (.zip).",
+		"Import or manage HD texture and custom asset packs (.zip).",
+		"HD-Texturpakete und benutzerdefinierte Assets (.zip) importieren oder verwalten.",
+		"Importer ou gérer des packs de textures HD et assets personnalisés (.zip).",
+		"Importa o gestisci pacchetti di texture HD e asset personalizzati (.zip).",
+		"HDテクスチャやカスタムアセットパック（.zip）をインポート・管理します。",
+	],
 	"exit": [
 		"Cerrar el juego.",
 		"Close the game.",

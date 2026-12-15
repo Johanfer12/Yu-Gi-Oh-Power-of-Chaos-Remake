@@ -483,14 +483,16 @@ func continue_match(game: String) -> void:
 
 ## Salida valida de la escena 10 (0x459c10): 0x437f40(2) (siguiente duelo del match) y
 ## escena 7 (piedra-papel-tijera, que en match elige el perdedor).
-func after_swap(game: String) -> void:
-	match_duel += 1
+func after_swap(game: String) -> bool:
 	if duel_mode == 1 and match_outcome == 0 and CheckpointStore.exists(Paths.save_dir):
 		var err := CheckpointStore.write_match_stage(Paths.save_dir, game, "janken",
-			[duel_mode, match_duel, match_results.duplicate(), match_outcome, rival_deck])
+			[duel_mode, match_duel + 1, match_results.duplicate(), match_outcome, rival_deck])
 		if err != OK:
-			push_warning("Duel checkpoint: " + error_string(err))
+			CloudSync.defer_upload()
+			return false
+	match_duel += 1
 	open_janken(game)
+	return true
 
 
 ## 0x437c60: mazo de Yugi (data/Y/file/cpu<sufijo>.ydc) segun el porcentaje de cartas que se

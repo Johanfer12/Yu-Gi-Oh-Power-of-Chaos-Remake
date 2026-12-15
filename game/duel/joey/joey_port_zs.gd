@@ -5,6 +5,11 @@ extends JoeyPortZR
 var network_transport: Object
 
 
+func f41f570() -> int:
+	if visual_busy_query.is_valid(): return int(visual_busy("chains"))
+	return super.f41f570()
+
+
 func f479b30() -> int:
 	if visual_busy_query.is_valid(): return int(visual_busy("modifier_shift"))
 	return super.f479b30()

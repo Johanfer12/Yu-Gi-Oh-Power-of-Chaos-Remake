@@ -450,6 +450,7 @@ var card_visual_query := Callable()
 
 ## 413250: espera los objetos de cartas. Se conecta al abrir una mesa animada.
 var card_objects_busy_query := Callable()
+var chain_objects_busy_query := Callable()
 var _animation_request: Dictionary = {}
 
 func animation_request_pending() -> bool:

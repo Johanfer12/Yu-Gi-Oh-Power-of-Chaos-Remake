@@ -72,10 +72,12 @@ func reset(duel: Duel) -> void:
 	if _duel_ref != null and _duel_ref != duel and _duel_ref.card_visual_query == Callable(self, "card_object_index"):
 		_duel_ref.card_visual_query = Callable()
 		_duel_ref.card_objects_busy_query = Callable()
+		_duel_ref.chain_objects_busy_query = Callable()
 	_duel_ref = duel
 	duel.card_visual_query = Callable(self, "card_object_index")
 	if game in ["yugi", "kaiba"]:
 		duel.card_objects_busy_query = card_objects_busy
+		duel.chain_objects_busy_query = _chains_busy
 	table.sync(duel)
 	_field_value = -1
 	_battle = {"state": 0, "counter": 0, "p": 0, "zone": -1}
@@ -89,6 +91,7 @@ func reset(duel: Duel) -> void:
 	_shade_shown = [0, 0]
 	_shade_shown_tick = -1
 	_start_banner_last_draw = false
+	_summon_exit_material = null
 	end_banner = ""
 	_finish_music()
 	pending.clear()
@@ -137,6 +140,8 @@ func joey_objects_busy() -> bool:
 	# ocupa los efectos. Contarlo retrasaba ~5 ticks el comando siguiente (0xe6 -> 0xce al
 	# invocar tras la fase principal; cotejo del duelo completo, 25-10-2026).
 	for overlay in overlays:
+		# 404b40 deja dibujarse la explosión después de liberar la carta.
+		if overlay["event"].get("mode") == "destroy_effect" and overlay["event"].get("source_op") == 0x79: continue
 		if overlay["event"].get("mode", "") != "phase_native": return true
 	return false
 
@@ -158,10 +163,14 @@ func joey_card_object_exists(p: int, loc: int, i: int) -> bool:
 func _joey_counted(effect: Dictionary) -> bool:
 	if effect.is_empty() or effect.get("wait_voice", false) or effect.has("native_turn"):
 		return false
-	return String(effect.get("mode", "")) == "summon"
+	return String(effect.get("mode", "")) in ["summon", "special", "chain_disable"]
 
 
 func busy() -> bool:
+	# Jo4048c0 termina el 03 sin esperar el rótulo. El 01 del tick siguiente
+	# cambia la fase y Jo404920 espera a que el indicador quede libre.
+	if game == "joey" and active.get("mode", "") == "next_turn" and _duel_ref != null and _duel_ref.get("engine") != null:
+		if (_duel_ref.engine.m.u16(JoeyMem.CMD) & 0x7fff) == 3: return false
 	# 4054b0 no espera la explosion en el contador del paso 2; en el paso 5
 	# 403c70 si consulta el objeto 439930 hasta que termina su contador.
 	if game in ["yugi", "kaiba"] and _duel_ref != null and (_duel_ref.cmd_op() & 0xfff) == 0x7a and _duel_ref.step() == 5:
@@ -171,15 +180,14 @@ func busy() -> bool:
 	# Solo el paso 4 consulta Y403c70/Ka403fa0 para esperar su final.
 	if game in ["yugi", "kaiba"] and active.get("kind", "") == "special_summon" and _duel_ref != null and _duel_ref.step() in [2, 3]:
 		return false
-	# Joey 4063e0 (comando 70) y 4067d0 (71) igual: tras crear 44fcc0 cuentan 8 ticks y su buzón
-	# lleva el objeto a la zona con el efecto vivo; solo el último paso espera su final. Parar
-	# el motor durante el efecto dejaba la zona vacía esos 8 ticks (Tortuga OVNI que llama a otra).
+	# Joey 4063e0 (comando 70), 4067d0 (71) y 40a3c0 (a5) igual: tras crear 44fcc0 cuentan 8 ticks
+	# y su buzón lleva el objeto a la zona con el efecto vivo; solo el último paso espera su final.
 	if game == "joey" and active.get("mode", "") == "special" and _duel_ref != null and _duel_ref.get("engine") != null:
 		var native_m = _duel_ref.engine.m
 		var native_op: int = native_m.u16(JoeyMem.CMD) & 0x7fff
 		var native_step: int = native_m.u32(JoeyMem.CMD_STATE) & 0x7f
-		if (native_op == 0x70 and native_step in [1, 2]) or (native_op == 0x71 and native_step in [2, 3]) \
-				or (native_op in [0x70, 0x71] and (native_m.u8(0xa5506a) & 1) != 0):
+		if (native_op in [0x70, 0xa5] and native_step in [1, 2]) or (native_op == 0x71 and native_step in [2, 3]) \
+				or (native_op in [0x70, 0x71, 0xa5] and (native_m.u8(0xa5506a) & 1) != 0):
 			return false
 	if active.get("kind", "") == "token" and active.get("defer_object", false) and _duel_ref.step() in [1, 2]:
 		return false
@@ -192,10 +200,37 @@ func busy() -> bool:
 		return false
 	if game in ["yugi", "kaiba"] and active.get("mode", "") == "lp_total" and _duel_ref != null and (_duel_ref.cmd_op() & 0xfff) in [0x42, 0x43] and _duel_ref.step() == 4 and frame >= int(active.get("frames", 0)) - 1:
 		return false
+	# Y404270/Ka4045a0 paso 1: el popup de LP avanza en su tick de creación (grupo 1),
+	# así que alcanza 0x100 en +31 y la reacción de LP empieza exactamente en +32.
+	if game in ["yugi", "kaiba"] and active.get("mode", "") == "lp_hold" and _duel_ref != null and (_duel_ref.cmd_op() & 0xfff) in [0x42, 0x43] and _duel_ref.step() == 1 and frame >= int(active.get("frames", 0)) - 1:
+		return false
+	# Ka405c10, paso 3. Ka403fa0 ya observa la voz terminada en el
+	# mismo tick. Mantener la espera si todavía suena o hay otra orden.
+	if game == "kaiba" and active.get("kind") == "reaction_flip" and active.get("mode") == "voice" \
+			and pending.is_empty() and _duel_ref != null and (_duel_ref.cmd_op() & 0xfff) == 0xc5 \
+			and _duel_ref.step() == 3 and Audio.sfx_finished("kaiba/voice/internal/%s.wav" % active["sound_file"]):
+		return false
+	# Ka439770 se consulta después de que 43c000 avance el objeto. El paso 2
+	# de 406b80 termina en ese mismo tick, antes de despachar el cartel final.
+	if game == "kaiba" and active.get("mode", "") == "destiny_board" and pending.is_empty():
+		return frame < int(active["frames"]) - 1
+	# El final de 05 conserva dos dibujos de la mesa (1060 y 1064).
+	# El paso 6 puede avanzar a la vez que se consumen esos dibujos.
+	if active.get("mode", "") == "exodia" and pending.is_empty():
+		var release := 2 if game == "joey" else 1
+		if frame >= int(active["frames"]) - release: return false
 	# Joey 44dd00 tambien actualiza los objetos antes que el motor (5c0000): al invocar, el motor
 	# ya avanza el tick en que el contador llega a su fin. Sin esto cada invocacion retrasaba un
 	# tick el comando siguiente (cotejo de los tres duelos, 27-10-2026: 0x6f 26 de 26).
 	# phase_native ya descuenta ese tick en su espera.
+	# Jo4166f0(..., 1) y Jo416bc0: el retrato del grupo 2 entra en T0+1 (frame=1),
+	# dibuja su último cuadro en T0+32 (0x100 > 0xff) y libera el motor si acabó la voz.
+	if game == "joey" and pending.is_empty() and active.get("mode") == "portrait_native" and frame >= 32:
+		var voice_done: bool = Audio.sfx_finished(active.get("sound", ""))
+		if active.has("sound_after"):
+			voice_done = active.get("sound_after_played", false) and Audio.sfx_finished(active["sound_after"])
+		if voice_done:
+			return false
 	if game == "joey" and pending.is_empty() and not _start_banner_shade and _joey_counted(active) and frame >= int(active.get("frames", 0)) - 1:
 		return false
 	if game == "yugi" and active.get("mode", "") == "sacrifice_release" and _duel_ref != null and _duel_ref.step() == 2:
@@ -396,6 +431,12 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 	if kind == "cmd" and e.get("op", 0) == 0xe9:
 		var reaction := PortraitEffects.normalize(d.merged({"game": game}), duel)
 		if not reaction.is_empty():
+			# Jo408270, CPU: retrato en +1 y fusion1 en +42 frente a +10 sin retrato.
+			if game == "joey":
+				pending.append({"kind": "cmd", "mode": "wait", "p": p, "frames": 1, "center": reaction["center"]})
+			# Y5841d0/Ka5866c0/Jo5c0490: sin audio activo la duración consultada es 0 -> 32 ticks (40d680/40d8b0).
+			if reaction.get("mode") == "portrait_native" and (Audio.level == 0 or Audio.voice_disabled(reaction.get("sound", ""))):
+				reaction["voice_duration_ms"] = 0
 			pending.append(reaction)
 			if active.is_empty(): _begin()
 		return # El efecto se crea desde el paso 1 del nucleo, tras esta reaccion.
@@ -414,15 +455,38 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			_phase_player = p
 		d = PortraitEffects.normalize(d, duel)
 		if d.is_empty(): return
+		# Jo4166f0(..., 1) registra el retrato en el grupo 2 y Jo416bc0 pide la voz
+		# en +0x10 == 8: en T0 sigue la mesa y tanto la voz como el dibujo empiezan en T0+1.
+		if game == "joey" and d.get("mode") == "portrait_native":
+			pending.append({"kind": "cmd", "mode": "wait", "p": p, "frames": 1, "center": d["center"]})
+		# Y5841d0/Ka5866c0/Jo5c0490: con audio silenciado o voz desactivada, la consulta devuelve <= 0
+		# y 40d680/40d8b0 fijan 32 ticks (la animación de modo 3/4/8 cambia en el tick 16).
+		if d.get("mode") == "portrait_native" and (Audio.level == 0 or Audio.voice_disabled(d.get("sound", ""))):
+			d["voice_duration_ms"] = 0
+		if game == "yugi" and d.get("op", 0) == 0xe6 and d.get("mode", "") == "voice" and not d.get("wait_voice", true):
+			# 402090 (c=4) reproduce la voz directamente. Sin objeto pendiente,
+			# 404070 restaura la música y deja pasar el 0x71 en el tick siguiente.
+			Audio.play_sfx("yugi/voice/internal/%s.wav" % d["sound_file"])
+			_restore_yugi_duel_music(duel)
+			return
 		# Kaiba 406250 (0x72): el bust-up de la carta activada tampoco retiene el comando (Ka64 y
 		# magic_active en ticks seguidos en el cotejo por valores de la tanda variada).
-		if ((game == "yugi" and d.get("cmd_c5", false)) or (game == "kaiba" and d.get("cmd_72", false))) 				and d.get("mode", "") == "portrait_native":
-			# 405950 paso 0 (402610): el bust-up de la magia activada desde la mano no retiene el
-			# comando; en el cotejo del duelo completo (30-10-2026) 0xc5 dura 14 ticks con el retrato
-			# aun en pantalla. Sigue dibujandose como capa; en ese cotejo desaparece hacia los 30 ticks.
-			d["native_lifetime"] = int(d["frames"]) if game == "yugi" and duel.game_mode == 5 else 30
-			d["frames"] = 1
+		if ((game == "yugi" and d.get("cmd_c5", false)) or (game == "kaiba" and d.get("cmd_72", false))) \
+				and d.get("mode", "") == "portrait_native":
+			# Y40e920/Ka40e740: el retrato vive hasta +0x10 > 0xff (32 dibujos) y voz terminada.
+			# En Yugi (param_3=0) dibuja desde T0 (32 ticks: T0..T0+31) sin retener 405950 paso 1.
+			d["native_lifetime"] = int(d["frames"]) if game == "yugi" and duel.game_mode == 5 else (32 if game == "yugi" else 33)
 			d["wait_voice"] = false
+			if game == "yugi" and d.get("cmd_c5", false):
+				d["portrait_game"] = game
+				d["visual_tick_origin"] = visual_tick
+				if d.has("sound") and str(d["sound"]) != "":
+					Audio.play_sfx(str(d["sound"]))
+				overlays.append({"event": d, "frame": 0})
+				played["portrait_native"] = played.get("portrait_native", 0) + 1
+				_render_frame()
+				return
+			d["frames"] = 1
 		if d.get("mode", "") == "phase_native" and game in ["yugi", "kaiba", "joey"]:
 			# 402840 espera a 460b80 (Kaiba igual: sin esta regla cada fase llegaba 17 ticks tarde en el
 			# cotejo de su duelo completo, 29-10-2026): contador +0x164 > 0x7f (16 ticks; 24 en batalla, que sube
@@ -433,7 +497,10 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			# El primer avance del rótulo ocurre en el tick que lo crea. Al llegar a 0x80
 			# se libera la orden, pero el rótulo sigue dibujándose hasta 0x100.
 			d["frames"] = 24 if int(d.get("phase", 0)) == 3 else 16
-			if game in ["joey", "kaiba"]: d["frames"] = int(d["frames"]) - 1
+			# El aviso -1 de 4811f0 se crea en 03, un tick antes del 01.
+			# Desde 03 hasta el robo transcurren 66 ticks (joey-total 4681..4747).
+			if game == "kaiba" or (game == "joey" and int(d.get("phase", 0)) >= 0):
+				d["frames"] = int(d["frames"]) - 1
 		pending.append(d)
 		if active.is_empty(): _begin()
 		return
@@ -454,13 +521,13 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 				]
 			if game == "joey":
 				# Jo4524f0 (contador = fotograma * 4): fusion1 en 4, fusion2 en 0x180 y Jo403d70
-				# (joey_50 en 0x80 para jugador local, joey_12 en 0x40 para rival).
+				# (joey_50 en 0x80 para jugador local, joey_13 en 0x40 para rival tras el retrato 12).
 				d["sounds"] = [
 					[1, "joey/voice/internal/fusion1.wav"],
 					[96, "joey/voice/internal/fusion2.wav"],
 				]
 				if e.get("reactions", true):
-					d["sounds"].append([32, "joey/voice/internal/joey_50.wav"] if p == 0 else [16, "joey/voice/internal/joey_12.wav"])
+					d["sounds"].append([32, "joey/voice/internal/joey_50.wav"] if p == 0 else [16, "joey/voice/internal/joey_13.wav"])
 			if game == "yugi":
 				# 0x439d20 (contador = fotograma * 4): fusion1 en 4 (sonido de modo), fusion2 en
 				# 0x180; +0x10 es el jugador (0x43eb90, param_1 de 0x406450): el humano oye
@@ -752,7 +819,9 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		"destiny_board":
 			d["center"] = Vector2(400, 300)
 			if game == "kaiba":
-				# 406b80 crea un objeto 43e760(...,1) por cada carta encontrada.
+				# El paso 0 de 406b80 crea 439790 y enciende la sombra de 5b28a4.
+				# El evento llega en +1. Los cinco 43e760 se construyen juntos en +9.
+				d["opening_ticks"] = 8
 				# Cada constructor pide uija_all inmediatamente, sin escalonar el audio.
 				d["sounds"] = []
 				for card in e.get("cards", []):
@@ -761,13 +830,19 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 			var args: Array = e["args"]
 			match e["op"]:
 				0x08:
-					if game in ["yugi", "kaiba"]:
+					if game in ["yugi", "kaiba"] or (game == "joey" and (int(args[2]) & 1) == 0):
 						# 4027e0 (Kaiba igual: sin el parpadeo llegaba 16 ticks antes en su cotejo): el objeto de la carta (413170(a, b & 0xff, b >> 8)) pasa al
 						# estado 1 con contador 0x100 (-0x10 por tick, 410030) y el comando espera
 						# a que vuelva al reposo (411300); 410ca0 la resalta con el bit 5.
 						var bp: int = int(args[0]) & 1
 						var bloc: int = int(args[1]) & 0xff
-						if bloc == DuelMem.LOC_HAND:
+						if game == "joey" and bloc == DuelMem.LOC_GRAVE:
+							d["mode"] = "card_blink"
+							d["p"] = bp
+							d["zone"] = bloc
+							d["frames"] = 16
+							d["center"] = pile_object_position(bp, bloc, 1)
+						elif bloc == DuelMem.LOC_HAND:
 							# 413170 tambien localiza la carta de la mano (indice b >> 8): asi
 							# parpadea la que un efecto anade o elige (issue #36: Sangan,
 							# Witch of the Black Forest, Crush Card Virus).
@@ -795,6 +870,18 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 						d["mode"] = "zone_marker_joey"
 						d["center"] = zone(int(args[0]) & 1, slot)
 						d["frames"] = 15 # contador1..14; al15 libera el comando.
+				0x1f:
+					# Kaiba 403610 / Yugi 4032e0: 413110(p, mano, b), marca
+					# visible, contador 0x200 y espera a que termine el giro.
+					if game not in ["yugi", "kaiba"]: return
+					var slot := int(args[1])
+					if slot < 0 or slot >= table.hand[p].size(): return
+					d["mode"] = "hand_reveal"
+					d["hand_slot"] = slot
+					d["card"] = int(table.hand[p][slot]["card"])
+					d["center"] = hand(p, slot, table.hand[p].size())
+					d["turn"] = not hand_face_up(p)
+					d["frames"] = 48 if d["turn"] else 33
 				0xe5:
 					if game != "kaiba": return
 					# 406ab0 -> 43e760(...,0): fijo sobre magia/trampa, sin viaje ni oscilacion.
@@ -885,7 +972,9 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 					d["frames"] = 33 # 43e910: -128;438cc0:+16 hasta0x181.
 				0x05:
 					d["mode"] = "exodia"
-					d["frames"] = 180
+					# La mesa empieza a oscurecerse en +101 y la primera pieza suena en +109.
+					# Joey emite 453b60 en +100. La retirada clásica ya consume 101 ticks.
+					d["opening_ticks"] = 9 if game == "joey" else 8
 					if game in ["yugi", "kaiba", "joey"]:
 						# Y43bff0/Ka43e760 piden exodia_a cinco veces (pieza * 16: ticks 0, 16, 32, 48 y 64)
 						# y exodia_b..e en 0x13c, 0x1fc, 0x23c y 0x344 (ticks 79, 127, 143 y 209).
@@ -900,7 +989,7 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 						if game in ["yugi", "kaiba"]: pending.append(_exodia_hand(p, duel))
 				_:
 					return
-			if d["mode"] not in ["summon", "special", "chain", "zone_marker_joey"]: d["center"] = Vector2(525, 300)
+			if d["mode"] not in ["summon", "special", "chain", "zone_marker_joey", "hand_reveal", "card_blink"]: d["center"] = Vector2(525, 300)
 		_:
 			return
 	if d["mode"] == "move":
@@ -970,6 +1059,13 @@ func enqueue(e: Dictionary, duel: Duel) -> void:
 		d["frames"] = 16
 	if d["mode"] == "destroy_effect":
 		d["native_lifetime"] = 16
+		if d.get("source_op") == 0x79:
+			# 404b40 retira la carta por buzón mientras 450c30 sigue dibujando.
+			overlays.append({"event": d, "frame": 0})
+			played["destroy_effect"] = played.get("destroy_effect", 0) + 1
+			Audio.play_sfx("%s/voice/internal/card_normal_brake.wav" % game)
+			_render_frame()
+			return
 		d["frames"] = 4 # 43eb60 libera al64; break438d00 dura256.
 	elif d["mode"] == "explosion" and d.get("kind", "") == "cmd7a":
 		# 4054b0 no espera a la explosion: su paso 2 cuenta 0x700 en pasos de 0x80 (lo hace el
@@ -999,16 +1095,17 @@ func _exodia_hand(p: int, duel: Duel) -> Dictionary:
 		var wanted := duel.cards.index_of(PIECES[k])
 		for i in count:
 			if (duel.m.u16(0xa11fb8 + q + i * 4) & 0xfff) == wanted:
-				ghosts.append({"start": 16 * k, "slot": i, "card": PIECES[k]})
+				ghosts.append({"start": 2 + 16 * k, "slot": i, "card": PIECES[k]})
 				break
-	# Y406a30/Ka406cf0: casos 0-1 (2 ticks), caso 2 (0x2800/0x80 = 80 ticks; pieza 4 nace en 64),
+	# Y406a30/Ka406cf0: casos 0-1 (2 ticks), caso 2 (0x2800/0x80 = 80 ticks; pieza 4 nace en +66),
 	# caso 3 (16 ticks hasta terminar fantasma 4 + 1 tick de 401bc0/401ba0), casos 4-5 (2 ticks) = 101.
 	var frames := 101
 	var d := {"kind": "cmd", "mode": "exodia_hand", "p": p, "ghosts": ghosts, "count": count,
 			"center": Vector2(525, 300)}
 	if p == 1 and game == "yugi":
 		d["sound_file"] = "yugi_65"
-		frames = maxi(frames, PortraitEffects.voice_frames(game, "yugi_65"))
+		# 406a30 crea 401bc0 sin reiniciar la voz. 583ed0 termina de inmediato sin audio.
+		d["wait_voice"] = true
 	d["frames"] = frames
 	return d
 
@@ -1081,11 +1178,15 @@ func _battle_event(kind: String, e: Dictionary, p: int) -> void:
 			_battle["state"] = 3
 		"cmd34":
 			# 0x402b30: ataque directo, 0x40cc00(atacante) y 0x40cc40(rival, -1) -> estado 4.
+			if int(_battle["zone"]) < 0: _battle["counter"] = 0
+			_battle["counter"] = mini(int(_battle["counter"]), 0x80)
 			_battle["state"] = 4
 			_battle["zone"] = int(e.get("a", 0))
 		"cmd":
 			match int(e.get("op", 0)):
 				0x33, 0x34:
+					if int(_battle["zone"]) < 0: _battle["counter"] = 0
+					_battle["counter"] = mini(int(_battle["counter"]), 0x80)
 					_battle["state"] = 4
 					_battle["zone"] = int(e["args"][0])
 				0x56:
@@ -1116,6 +1217,7 @@ var _start_banner_last_draw := false
 var _start_banner_shade := false
 var _demo_shade_closing := ""
 var _start_shade_material := ShaderMaterial.new()
+var _summon_exit_material: ShaderMaterial
 ## Sombreado del tick anterior y del actual: entre ticks se dibuja mezclado (_shown_shade).
 var _shade_shown := [0, 0]
 var _shade_shown_tick := -1
@@ -1133,10 +1235,14 @@ func _shade_moving() -> bool:
 	return _shade_c != (0x100 if _shade_on else 0)
 
 
-## FUN_0040ccf0 (estado 3): +0x10 por fotograma hasta 0x80.
+## FUN_0040ccf0: estado 3 suma +0x10 hasta 0x80; estado 4 suma +0x10 hasta > 0x1ff y pasa a 5.
 func _tick_battle() -> void:
 	if _battle["state"] == 3 and _battle["counter"] < 0x80:
 		_battle["counter"] += 0x10
+	elif _battle["state"] == 4:
+		_battle["counter"] += 0x10
+		if _battle["counter"] > 0x1ff:
+			_battle["state"] = 5
 
 
 ## FUN_0040ced0: con el objeto activo, atk_icon con alfa 0xa0 sobre cada monstruo del jugador
@@ -1278,7 +1384,13 @@ func advance(delta: float) -> void:
 			field_tick += 1
 			table.tick_piles()
 			if native_field_tick.is_valid(): native_field_tick.call(field_tick)
-		_tick_sacrifice()
+		# Y437.../Ka437f80/Jo448a50: con un retrato del grupo 2 activo solo se actualiza el grupo 2
+		# (443d50(2)); las marcas de sacrificio del grupo 1 quedan pausadas hasta volver a la mesa.
+		var group2_active: bool = game in ["yugi", "kaiba", "joey"] and not active.is_empty() and (
+			(active.get("mode", "") == "portrait_native" and not active.get("skip_creation_draw", false) and not (game == "yugi" and active.get("cmd_c5", false)))
+			or active.get("mode", "") in ["summon_portrait", "blueeyes_portrait", "gofu_portrait", "joey_summon"])
+		if not group2_active:
+			_tick_sacrifice()
 		_tick_battle()
 		var start_shade_moving := _start_banner_shade and _shade_moving()
 		var demo_shade_opening: bool = active.get("demo_shade", false) and _shade_moving()
@@ -1287,6 +1399,12 @@ func advance(delta: float) -> void:
 		var shade_after_object := _start_banner_shade and not start_shade_moving
 		if not shade_after_object: _tick_shade()
 		if _demo_shade_closing != "" and not _shade_moving():
+			# El barrido conserva la última banda (16) antes de despejar la mesa.
+			if _demo_shade_closing == "fusion": _start_banner_last_draw = true
+			# 404070 vuelve a consultar los LP al terminar la espera de objetos.
+			if _demo_shade_closing == "summon_portrait":
+				_restore_yugi_duel_music(_duel_ref)
+				_summon_exit_material = null
 			_demo_shade_closing = ""
 			_begin()
 			continue
@@ -1310,15 +1428,20 @@ func advance(delta: float) -> void:
 			var held: Dictionary = overlays[i]["event"]
 			if held.get("until_object", false) and not table.field[int(held.get("p", 0)) & 1][clampi(int(held.get("zone", 0)), 0, 10)].is_empty():
 				overlays.remove_at(i)
-			elif overlays[i]["frame"] >= held["native_lifetime"]: overlays.remove_at(i)
+			elif overlays[i]["frame"] >= held["native_lifetime"]:
+				if held.get("mode", "") == "portrait_native" and held.has("sound") and not Audio.sfx_finished(held["sound"]):
+					continue
+				overlays.remove_at(i)
 		if active.is_empty(): continue
 		if start_shade_moving or demo_shade_opening: continue
 		if frame == 0 and game in ["yugi", "kaiba"] and active.get("mode", "") == "banner" and int(active.get("op", 0)) == 0x14:
 			# 438d20/439480 piden start en el primer avance del rótulo, tras abrir el sombreado.
 			Audio.play_sfx("%s/voice/internal/start.wav" % game)
 		frame += 1
-		if active.get("mode", "") == "shuffle":
-			PortraitEffects._timed_sounds(active, frame)
+		active.erase("skip_creation_draw")
+		if active.get("mode", "") in ["shuffle", "coin", "dice", "exodia", "destiny_board"]:
+			# Con varios ticks en un mismo avance, también suenan los que no se redibujan.
+			PortraitEffects._timed_sounds(active, _effect_frame())
 		if active.has("counter_object"):
 			var counter_object: Dictionary = active["counter_object"]
 			var counter: Vector2i = counter_object["counter_animation"]
@@ -1339,6 +1462,10 @@ func advance(delta: float) -> void:
 			var change := mini(step, absi(left)) * signi(left)
 			active["remaining_amount"] = left - change
 			displayed_lp[p] = maxi(0, int(displayed_lp[p]) + change)
+		# Yugi 40d720: 32 ticks después de la última voz vuelve la música.
+		# La máscara permanece hasta que 404070 libera la orden.
+		if active.get("mode", "") == "summon_portrait" and frame == int(active["final_frame"]) + 32:
+			_finish_music()
 		if _active_finished():
 			_finish_objects()
 			# 0x43a970: el movimiento del comando 0x84 suena equip.wav al llegar a 0xc0.
@@ -1358,6 +1485,15 @@ func advance(delta: float) -> void:
 			if active.get("demo_shade", false):
 				_shade_on = false
 				_demo_shade_closing = active["mode"]
+				# 40d900 conserva el último dibujo en la superficie 2. El barrido
+				# devuelve la mesa desde los bordes, sin volver a ejecutar el retrato.
+				if _demo_shade_closing == "summon_portrait" and is_inside_tree():
+					var snapshot := preload("res://core/native_snapshot.gd").capture(get_viewport())
+					if snapshot != null:
+						_summon_exit_material = ShaderMaterial.new()
+						_summon_exit_material.shader = StartShade.SHADER
+						_summon_exit_material.set_shader_parameter("snapshot", snapshot)
+						_summon_exit_material.set_shader_parameter("use_snapshot", true)
 				_tick_shade()
 			if active.get("mode", "") == "joey_summon":
 				var exit := active.duplicate()
@@ -1368,7 +1504,12 @@ func advance(delta: float) -> void:
 			# El cartel de fin (0x43d810) sigue dibujandose opaco hasta el cambio de escena.
 			if active.get("mode", "") == "banner" and int(active.get("op", 0)) == 0x04:
 				end_banner = String(active.get("asset", ""))
+			# Kaiba 0xe6 vuelve a la pista según LP al terminar el retrato
+			# de invocación (kaiba_flip, 5116 -> 5149), sin esperar otro daño.
+			var resume_duel := game == "kaiba" and str(active.get("music_once", "")) == "kaiba/voice/stream/m_summon.wav"
 			active.clear()
+			if resume_duel and _duel_ref != null and not pending.any(func(x): return x.get("mode") == "music"):
+				enqueue({"kind": "music_by_lp"}, _duel_ref)
 			_clear()
 			_begin()
 	if active.is_empty() and pending.is_empty() and overlays.is_empty() and _sacrifice.is_empty() and _battle["state"] == 0 and not _shade_moving(): _clock = 0
@@ -1395,12 +1536,13 @@ func _active_finished() -> bool:
 		DuelCardTable.field_turn_at(active.native_turn, frame)
 		return not DuelCardTable.field_turn_busy(active.native_turn)
 	if active.get("wait_voice", false):
+		if active.get("mode", "") == "exodia_hand" and frame < int(active["frames"]): return false
 		# La demo espera la duración de la voz aunque el dispositivo termine el búfer antes.
 		if _is_kaiba_demo() and Audio.level > 0 and frame < int(active.get("frames", 0)):
 			return false
 		var path: String = active.get("wait_voice_path", active.get("sound", "%s/voice/internal/%s.wav" % [game, active.get("sound_file", "")]))
 		if active.get("mode", "") == "portrait_native":
-			if frame < 33: return false
+			if frame < int(active.get("portrait_ticks", 33)): return false
 			if active.has("sound_after"):
 				if not active.get("sound_after_played", false): return false
 				path = active["sound_after"]
@@ -1559,6 +1701,11 @@ func _finish_objects() -> void:
 						"card": int(active.get("card", 0)), "center": active["to_pos"],
 						"sound_file": "ignore", "frames": 24, "native_lifetime": 24}, "frame": 0})
 					Audio.play_sfx("joey/voice/internal/ignore.wav")
+					# 0x8e desde cementerio: ignore en +8, siguiente movimiento en +42
+					# (joey_reply2, órdenes 180..184). El destello sigue durando 24.
+					if active.get("source_op") == 0x8e and int(active["src"][1]) == DuelMem.LOC_GRAVE:
+						pending.push_front({"kind": "cmd", "mode": "wait", "p": int(active["p"]),
+							"center": active["to_pos"], "frames": 31})
 			if mode == "move" and active.get("banish_after", false):
 				# Ka42fff0 -> 42fe40: exclusion.txt + ignore.wav al llegar a LOC_BANISH (16 ticks ocupado).
 				pending.push_front({"kind": "field_to_banish", "mode": "exclusion", "p": int(active["p"]),
@@ -1623,7 +1770,7 @@ func _place_special(event: Dictionary) -> void:
 func _begin() -> void:
 	if pending.is_empty() or _demo_shade_closing != "": return
 	active = pending.pop_front()
-	frame = 0
+	frame = -int(active.get("opening_ticks", 0))
 	# Si el vuelo ya dejó la carta en la zona, el efecto se dibuja sobre ese mismo objeto.
 	var effect_mode: String = active.get("mode", "")
 	var monster_set := effect_mode == "set" and int(active.get("zone", -1)) in range(5)
@@ -1638,22 +1785,40 @@ func _begin() -> void:
 		if _sacrifice.has(active["key"]): _sacrifice[active["key"]]["release"] = true
 	var mode: String = active["mode"]
 	var kind: String = active.get("kind", "")
-	if (game == "yugi" and mode in ["summon_portrait", "gofu_portrait", "fusion"] and _duel_ref != null and _duel_ref.game_mode == 5) \
+	# Y40f250 activa 5af884 en modo 0, paso 32, también en duelo normal.
+	if (game == "yugi" and mode == "summon_portrait") \
+			or (game == "yugi" and mode == "gofu_portrait" and _duel_ref != null and _duel_ref.game_mode == 5) \
+			or (game == "yugi" and mode == "fusion" and _duel_ref != null and _duel_ref.game_mode in [0, 1, 5]) \
 			or (game == "joey" and mode == "fusion"):
 		# Y4379d0 / Jo4520e0 detienen el avance del motor y los efectos durante el fundido.
 		active["demo_shade"] = true
 		_shade_on = true
 		_tick_shade()
+	if active.has("opening_ticks"):
+		# La mesa se mantiene al 50 % hasta la victoria. En Joey el evento de
+		# Exodia llega un tick antes del primer incremento de la cortina.
+		_shade_on = true
+		if frame == -8: _tick_shade()
+	# Y40f780/Ka40f3e0 con param_3=1 registran el retrato en el grupo 2 y activan
+	# el cambio de grupo (5af884/5b28a4) al final del tick de creación; la mesa del
+	# grupo 1 se dibuja en T0 y el retrato aparece por primera vez en T0+1.
+	# Y401ca0 (reaction_o1, cmd_c5) pasa param_3=0 (grupo 1) y sí dibuja en T0.
+	if game in ["yugi", "kaiba"] and mode == "portrait_native" and not (game == "yugi" and active.get("cmd_c5", false)):
+		active["skip_creation_draw"] = true
 	# Y40d6c0 / Ka40d8f0 avanzan el retrato en su tick de creación.
 	# Y443640 lo hace también tras el paso 2 del volteo 4040f0.
-	if kind == "hand_set" or (game == "yugi" and mode == "phase_native") \
+	if (game == "joey" and mode == "portrait_native") \
+			or kind == "hand_set" or (game == "yugi" and mode == "phase_native") \
 			or (mode == "portrait_native" and (
 				(game in ["yugi", "kaiba"] and kind == "reaction_lp")
-				or (game == "yugi" and kind == "reaction_flip"))):
+				or (game == "yugi" and kind == "reaction_flip")
+				# Kaiba 405c10, paso 0. El retrato ya avanza al crearse.
+				or (game == "kaiba" and kind == "reaction_card" and active.get("cmd_c5", false)))):
 		frame = 1
 	# 5bc700 consume el buzon antes de44dd00->45d040. La carta creada por
 	# 40cdb0 recibe418b60 (+32) en esa misma vuelta, antes del primer dibujo.
 	# Los eventos del adaptador ya llegan despues de avanzar el reloj visual.
+	if game == "joey" and mode == "card_blink": frame = 1
 	if game == "joey" and mode == "move" and active.get("native_silent", false) and not active.get("instant", false):
 		frame = 1
 	if mode == "joey_summon" and DisplayServer.get_name() != "headless":
@@ -1743,8 +1908,9 @@ func _begin() -> void:
 		# Yugi 43d740 enciende el sombreado 5af884 igual que Kaiba 43ded0 (cotejo del duelo de Yugi,
 		# 28-10-2026: sin el, el rotulo de inicio terminaba 16 ticks antes).
 		var op := int(active.get("op", 0))
-		# Kaiba 43e010 prepara el mismo fundido antes del cartel final de la demo.
-		if (op == 0x14 and game in ["yugi", "kaiba", "joey"]) or (op == 0x04 and (game == "joey" or _is_kaiba_demo())):
+		# Yugi 43d810 y Kaiba 43e010 también abren la máscara antes del rótulo
+		# final en duelo normal. La música comienza al crear el objeto.
+		if op in [0x14, 0x04] and game in ["yugi", "kaiba", "joey"]:
 			_start_banner_shade = true
 			# 44dd00 llama486290 despues de crear el objeto: captura y primer paso16.
 			_tick_shade()
@@ -1779,10 +1945,21 @@ func voice_file(id: int) -> String:
 		"joey": return "joey_%02d" % (n + 1)
 	return ""
 
+# 439d20 y 404070 llaman a 4376e0. 437530 elige la pista con los LP del motor.
+func _restore_yugi_duel_music(duel: Duel) -> void:
+	if duel == null or duel.game_mode not in [0, 1]: return
+	var mode := Game.duel_mode if duel.game_mode == 0 else duel.game_mode
+	var lp := [duel.m.u16(DuelMem.pl(0)), duel.m.u16(DuelMem.pl(1))]
+	Audio.play_music(preload("res://scenes/duel/duel_music.gd").path(game, mode, lp))
+
+
 func _finish_music() -> void:
+	if game == "yugi" and active.get("mode", "") == "fusion":
+		_restore_yugi_duel_music(_duel_ref)
 	if (active.get("mode", "") == "joey_summon" or (game == "joey" and active.get("mode", "") == "fusion")) and _duel_ref != null:
 		Audio.play_music(load("res://scenes/duel/duel_music.gd").path(game, _duel_ref.game_mode if _duel_ref.game_mode != 0 else Game.duel_mode, [displayed_lp[0], displayed_lp[1]]))
-	if active.get("mode", "") in ["summon_portrait", "blueeyes_portrait", "gofu_portrait"]:
+	if active.get("mode", "") in ["summon_portrait", "blueeyes_portrait", "gofu_portrait"] and not active.get("music_restored", false):
+		active["music_restored"] = true
 		Audio.stop_music()
 		if _restore_music != "": Audio.play_music(_restore_music)
 	_restore_music = ""
@@ -2014,16 +2191,34 @@ static func _pairs(prev: Array, cur: Array) -> Array:
 	return NativeBlend.pairs(prev, cur)
 
 
+## Jo456b90, Jo457520 y la moneda de Kaiba dibujan el primer incremento (+8)
+## en el tick del comando. El motor sigue esperando 128 o 96 ticks completos.
+func _effect_frame() -> int:
+	var mode: String = active.get("mode", "")
+	if game == "joey" and mode in ["coin", "dice"] or game == "kaiba" and mode == "coin":
+		return frame + 1
+	return frame
+
+
 func _render() -> void:
 	_clear()
-	var start_shade_draw := _start_banner_shade or _start_banner_last_draw
-	var shade_progress := _shown_shade(_shade_draw_c if start_shade_draw else _shade_c)
+	# En la entrada se dibuja el mismo barrido central del rótulo. El primer
+	# sonido y el contador del objeto esperan a que la banda cubra toda la mesa.
+	var opening := frame < 0 and active.has("opening_ticks")
+	# Yugi y Joey, showcase2: la primera banda aparece en +2 y ocupa la mesa en +10.
+	var object_shade: bool = _demo_shade_closing in ["fusion", "summon_portrait"] \
+			or (active.get("mode", "") in ["fusion", "summon_portrait"] and active.get("demo_shade", false))
+	var start_shade_draw := opening or object_shade or _start_banner_shade or _start_banner_last_draw
+	# 40d900 apaga la máscara al dibujar el último retrato (+138).
+	# En +141 quedan 176 unidades del barrido, no las 208 del tick anterior.
+	var shade_level := _shade_draw_c if start_shade_draw and not opening and _demo_shade_closing != "summon_portrait" else _shade_c
+	var shade_progress := _shown_shade(shade_level)
 	# 464490 modo 1 conserva la mesa clara durante la entrada y salida de Espadas.
 	if _demo_shade_closing == "gofu_portrait" or (active.get("demo_shade", false) and active["mode"] == "gofu_portrait"):
 		shade_progress = 0.0
 	# La ilustracion exterior vive en otro viewport; comparte el estado del dibujo.
 	var margin_alpha := 0.5 * shade_progress / 256.0
-	if active.get("mode", "") in ["fusion", "exodia"] and not active.get("demo_shade", false):
+	if active.get("mode", "") == "fusion" and not active.get("demo_shade", false):
 		margin_alpha = 1.0 - (1.0 - margin_alpha) * 0.5
 	background_shade_changed.emit(margin_alpha, shade_progress if start_shade_draw else -1.0)
 	# Las espadas de ataque son objetos de la mesa: quedan bajo el sombreado y el rótulo de fin,
@@ -2034,9 +2229,12 @@ func _render() -> void:
 		shade.size = Vector2(800, 600)
 		shade.color = Color(0, 0, 0, 0.5 * shade_progress / 256.0)
 		if start_shade_draw:
-			_start_shade_material.shader = StartShade.SHADER
-			_start_shade_material.set_shader_parameter("progress", shade_progress)
-			shade.material = _start_shade_material
+			var mask_material := _start_shade_material
+			if _summon_exit_material != null and _demo_shade_closing == "summon_portrait":
+				mask_material = _summon_exit_material
+			mask_material.shader = StartShade.SHADER
+			mask_material.set_shader_parameter("progress", shade_progress)
+			shade.material = mask_material
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(shade)
 	if end_banner != "":
@@ -2060,20 +2258,23 @@ func _render() -> void:
 		BasicEffects._damage_number(self, number["amount"], zone(p, z) if z >= 0 else zone(p, 7), progress)
 	# El comando 0x95 solo espera al efecto de sacrificio; lp_hold dibuja desde _lp_number arriba.
 	if active.is_empty() or active["mode"] in ["sacrifice_release", "lp_hold"]: return
-	if active.get("demo_shade", false) and frame == 0: return
+	if opening or (active.get("demo_shade", false) and frame == 0): return
 	if active["mode"] == "multi":
 		for sub: Dictionary in active["events"]: BasicEffects.render(self, sub, frame)
 		return
 	# Sonidos con fotograma propio de los efectos ("sounds": [[fotograma, wav]]), p. ej. fusion.
-	if active.has("sounds"): PortraitEffects._timed_sounds(active, frame)
+	var effect_frame := _effect_frame()
+	if active.has("sounds"): PortraitEffects._timed_sounds(active, effect_frame)
 	if active["mode"] == "exodia_hand":
 		_render_exodia_hand(frame)
 		return
-	if SpecialEffects.render(self, active, frame): return
+	if SpecialEffects.render(self, active, effect_frame): return
 	if BasicEffects.render(self, active, frame): return
 	if FieldEffects.render(self, active, frame): return
 	if active["mode"] in ["portrait_native", "phase_native", "next_turn", "summon_portrait", "blueeyes_portrait", "gofu_portrait", "joey_summon", "joey_summon_exit"]:
 		var before := get_child_count()
+		# Y40f780/Ka40f3e0 (param_3=1): voz en T0, primer dibujo del grupo 2 en T0+1.
+		if active.get("skip_creation_draw", false): return
 		PortraitEffects.render(self, active, frame)
 		if active["mode"] == "portrait_native":
 			# Retrato de reaccion 0x40f780: prioridad 0xf01 (0x40f80d), por encima del indicador
@@ -2151,6 +2352,14 @@ func _render() -> void:
 			else:
 				var sprite := _card(active["card"], center, ((flags & 2) != 0) if t < 0.5 else ((flags & 2) == 0), SIZE, angle)
 				if sprite: sprite.scale.x *= absf(DuelVisualMath.cos_fx(mini(frame * 32, 256))) / 65536.0
+		"hand_reveal":
+			var turn := mini(frame, 48 - frame) if active["turn"] else 8
+			var w := mini(turn, 8) - 4
+			if w != 0:
+				var size := DuelGeometry.HAND_SIZE * Vector2(absf(float(w)) / 4.0, 1.0)
+				_card(active.card, active.center, w > 0, size, PI if int(active.p) == 1 else 0.0)
+				if turn >= 8 and (frame & 2) != 0:
+					_draw_hand_card_blink(active.p, active.hand_slot, true)
 		"card_blink":
 			_draw_card_blink(active, 0x100 - frame * 16)
 		"chain_disable":
@@ -2194,6 +2403,14 @@ func _draw_card_blink(e: Dictionary, counter: int) -> void:
 	if e.get("hand", false):
 		_draw_hand_card_blink(p, z)
 		return
+	if z == DuelMem.LOC_GRAVE:
+		var pile: Dictionary = table.piles[p][z]
+		if int(pile.get("count", 0)) <= 0 or int(pile.get("top", -1)) < 0: return
+		var glow := _card(int(pile.top), e.center, true, SIZE, PI if p == 1 else 0.0)
+		if glow:
+			glow.modulate.a = 64.0 / 255.0
+			BasicEffects._additive(glow)
+		return
 	var obj: Dictionary = table.field[p][z]
 	if obj.is_empty() or int(obj.get("card", -1)) < 0: return
 	var center := zone(p, z)
@@ -2211,12 +2428,12 @@ func _draw_card_blink(e: Dictionary, counter: int) -> void:
 
 ## 410ca0 con la carta en la mano: 4081a0(1 + propietario * 2) da card_waku#l (#l2 del rival)
 ## y la copia aditiva tiene el tamano de la mano; la del rival va girada como su mano.
-func _draw_hand_card_blink(p: int, i: int) -> void:
+func _draw_hand_card_blink(p: int, i: int, revealed := false) -> void:
 	if i >= table.hand[p].size(): return
 	var obj: Dictionary = table.hand[p][i]
 	if obj.has("moving") or int(obj.get("card", -1)) < 0: return
 	var center := hand(p, i, table.hand[p].size())
-	var copy := _card(int(obj["card"]), center, hand_face_up(p), DuelGeometry.HAND_SIZE, PI if p == 1 else 0.0)
+	var copy := _card(int(obj["card"]), center, revealed or hand_face_up(p), DuelGeometry.HAND_SIZE, PI if p == 1 else 0.0)
 	if copy:
 		copy.modulate.a = 64.0 / 255.0
 		BasicEffects._additive(copy)

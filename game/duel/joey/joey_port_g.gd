@@ -43,10 +43,10 @@ func f404460() -> int:
 			f449780(a, hi + lo)
 		return 0
 	if lo == 0xe:
-		# El original no comprueba el objeto de la pila (siempre existe con pantalla). Sus campos
-		# +0x18/+0x1c y su metodo ocupado (vtable+4) son de presentacion: se omiten.
+		# El original no comprueba el objeto de la pila (siempre existe con pantalla).
 		f41cf60(a, 0xe)
 		if (m.u32(JoeyMem.CMD_STATE) & 0x7f) == 0:
+			if visual_busy_query.is_valid(): events.append({"kind": "native_blink", "args": [a, lo]})
 			cmd_advance()
 			return 0
 		if not visual_busy("zone", a, lo):
@@ -54,9 +54,9 @@ func f404460() -> int:
 		return 0
 	var obj := f41cee0(a, lo, hi)
 	if obj != 0:
-		# Con objeto visual: paso 0 fija sus campos +0x18 = 1, +0x1c = 0x100 (omitidos) y despues
-		# espera su metodo ocupado mediante visual_busy.
+		# Con objeto visual: paso 0 fija +0x18 = 1 y +0x1c = 0x100.
 		if (m.u32(JoeyMem.CMD_STATE) & 0x7f) == 0:
+			if visual_busy_query.is_valid(): events.append({"kind": "native_blink", "args": [a, bc & 0xffff]})
 			cmd_advance()
 			return 0
 		if visual_busy("zone", a, lo + hi):

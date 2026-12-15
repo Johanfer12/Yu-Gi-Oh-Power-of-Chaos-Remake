@@ -115,11 +115,15 @@ func _ready() -> void:
 		add_child(path_label)
 		_labels[game] = path_label
 		var reimport := Button.new()
-		_style_control(reimport)
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-			var style := reimport.get_theme_stylebox(state) as StyleBoxFlat
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color(0.14, 0.09, 0.22, 0.96) if state in ["hover", "pressed"] else Color(0.06, 0.04, 0.10, 0.92)
+			style.border_color = Color(GOLD, 0.25) if state == "disabled" else (GOLD.darkened(0.35) if state == "normal" else GOLD)
+			style.draw_center = state != "focus"
+			style.set_border_width_all(1)
+			style.set_corner_radius_all(4)
 			style.set_content_margin_all(0)
-			style.set_corner_radius_all(3)
+			reimport.add_theme_stylebox_override(state, style)
 		reimport.draw.connect(func() -> void:
 			_controls.draw_icon_on(reimport, "reimport", reimport.size / 2.0, 12.0, GOLD_LIGHT))
 		reimport.focus_mode = Control.FOCUS_NONE
@@ -155,6 +159,7 @@ func _ready() -> void:
 	var android_actions := VBoxContainer.new()
 	android_actions.add_theme_constant_override("separation", 12)
 	_android_menu.add_child(android_actions)
+	android_actions.add_child(LauncherStyle.make_rule(10.0))
 	android_actions.add_child(_apk)
 	android_actions.add_child(_download_apk)
 	android_actions.add_child(_download_apk_armv7)
@@ -257,7 +262,7 @@ func _language_updated() -> void:
 	_resources.text = _copy(3)
 	_resources.tooltip_text = _text("resources_tooltip")
 	_android.tooltip_text = _text("android_tooltip")
-	_android_menu.title = "Android"
+	_android_menu.title = "ANDROID"
 	_android_menu.ok_button_text = _resource_import.text("close") if _resource_import != null else "Close"
 	if not _busy:
 		_status.text = _copy(5)

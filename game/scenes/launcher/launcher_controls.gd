@@ -18,7 +18,7 @@ const GOLD_DARK := Color(0.42, 0.27, 0.06)
 const BRONZE := Color(0.62, 0.43, 0.12)
 const STONE := Color(0.07, 0.05, 0.04)
 const OUTLINE := Color(0.35, 0.08, 0.02)
-const PANEL_SIZE := Vector2(540, 490)
+const PANEL_SIZE := Vector2(540, 458)
 const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
 const ROW_PITCH := 50.0
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
@@ -55,15 +55,35 @@ var _tip_at := 0.0
 var _tip_text := ""
 var _tip_paragraph := TextParagraph.new()
 var _font := ThemeDB.fallback_font
+var _bold_font: Font
+var _title_font: Font
+var _panel_title := Label.new()
+var _keyboard_focus := false
 var _reset_dialog := ConfirmationDialog.new()
 var _reset_result := AcceptDialog.new()
 var _cloud_dialog: AcceptDialog = preload("res://scenes/launcher/cloud_dialog.gd").new()
 var _mods_dialog: AcceptDialog = preload("res://scenes/launcher/mods_dialog.gd").new()
 const DialogTheme = preload("res://scenes/launcher/dialog_theme.gd")
+const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
 var _save_choice := "reset"  # fila Partida: "reset" o "pack" (Importar .pck, solo Android)
 
 
 func _ready() -> void:
+	_title_font = LauncherStyle.title_font()
+	_bold_font = LauncherStyle.bold_ui_font()
+	_panel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_panel_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel_title.add_theme_font_override("font", _title_font)
+	_panel_title.add_theme_font_size_override("font_size", LauncherStyle.MODAL_TITLE_SIZE)
+	_panel_title.add_theme_color_override("font_color", Color.WHITE)
+	_panel_title.add_theme_constant_override("outline_size", 0)
+	_panel_title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
+	_panel_title.add_theme_constant_override("shadow_offset_x", 0)
+	_panel_title.add_theme_constant_override("shadow_offset_y", 2)
+	_panel_title.add_theme_constant_override("shadow_outline_size", 2)
+	_panel_title.material = LauncherStyle.gold_text_material(_title_font, LauncherStyle.MODAL_TITLE_SIZE)
+	_panel_title.visible = false
+	add_child(_panel_title)
 	z_index = 10
 	add_child(_reset_dialog)
 	add_child(_reset_result)
@@ -136,7 +156,7 @@ func _settings_center() -> Vector2:
 
 
 func _panel_rect() -> Rect2:
-	var panel_size := Vector2(540, 540) if _mobile_controls() else PANEL_SIZE
+	var panel_size := Vector2(540, 516) if _mobile_controls() else PANEL_SIZE
 	return Rect2((_screen() - panel_size) / 2.0, panel_size)
 
 
@@ -241,6 +261,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		local_pos = get_global_transform_with_canvas().affine_inverse() * event.position
 	if event is InputEventMouseMotion:
+		_keyboard_focus = false
 		_hover = _hit(local_pos)
 		if event.device != InputEvent.DEVICE_ID_EMULATION and not _dragging and event.button_mask == 0:
 			_track_tooltip(local_pos)
@@ -305,8 +326,10 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_open_panel(false)
 	elif event.is_action_pressed("ui_up"):
+		_keyboard_focus = true
 		_focused_row = wrapi(_focused_row - 1, 0, _reset_row() + 1)
 	elif event.is_action_pressed("ui_down"):
+		_keyboard_focus = true
 		_focused_row = wrapi(_focused_row + 1, 0, _reset_row() + 1)
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		var step := -1 if event.is_action_pressed("ui_left") else 1
@@ -401,6 +424,8 @@ func _cycle_option(row: int, step: int) -> void:
 
 func _open_panel(open: bool) -> void:
 	panel_open = open
+	_panel_title.visible = open
+	_keyboard_focus = false
 	_dragging = false
 	_hover = ""
 	_clear_tooltip()
@@ -521,20 +546,18 @@ func _cloud_dot() -> Color:
 		"linking": GOLD}.get(status, Color(0.9, 0.3, 0.25))
 
 
-## Medallon dorado: sombra, aro de oro con bisel y brillo superior, fondo de piedra oscura.
+## Medallon dorado forjado con SDF + mipmaps e icono vectorizado suave.
 func _medallion(c: Vector2, r: float, icon: String, hot: bool) -> void:
-	var s := r * (1.08 if hot else 1.0)
+	var s := r * (1.07 if hot else 1.0)
 	if hot:
 		for k in 4:
-			draw_circle(c, s + 10 - k * 2.5, Color(GOLD, 0.06 + k * 0.04), true, -1.0, true)
-	draw_circle(c + Vector2(1.5, 2.5), s + 0.5, Color(0, 0, 0, 0.5), true, -1.0, true)
-	draw_circle(c, s, GOLD_DARK, true, -1.0, true)
-	draw_circle(c, s - 1.5, GOLD if hot else BRONZE.lerp(GOLD, 0.6), true, -1.0, true)
-	draw_circle(c, s - 4.5, GOLD_DARK, true, -1.0, true)
-	draw_circle(c, s - 6.0, STONE, true, -1.0, true)
-	draw_arc(c, s - 3.0, PI * 1.15, PI * 1.85, 16, Color(GOLD_LIGHT, 0.85), 1.5, true)
-	draw_arc(c, s - 8.5, PI * 0.15, PI * 0.85, 16, Color(GOLD, 0.18), 3.0, true)
-	draw_icon_on(self, icon, c, ICON_SIZE * (1.08 if hot else 1.0), GOLD_LIGHT if hot else GOLD)
+			draw_circle(c, s + 9 - k * 2.2, Color(GOLD, 0.05 + k * 0.035), true, -1.0, true)
+	draw_circle(c + Vector2(0.0, 2.5), s + 0.5, Color(0, 0, 0, 0.55), true, -1.0, true)
+	var tex := LauncherStyle.medallion_texture(hot)
+	var d := s / 0.46
+	draw_texture_rect(tex, Rect2(c - Vector2(d, d) * 0.5, Vector2(d, d)), false)
+	var icon_scale := ICON_SIZE * (s / RADIUS)
+	draw_icon_on(self, icon, c, icon_scale, GOLD_LIGHT if hot else GOLD)
 
 
 func draw_icon_on(surface: CanvasItem, name: String, center: Vector2, size: float, color: Color) -> void:
@@ -548,23 +571,16 @@ func draw_icon_on(surface: CanvasItem, name: String, center: Vector2, size: floa
 func _draw_panel() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _screen()), Color(0.01, 0.0, 0.02, 0.72))
 	var r := _panel_rect()
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.075, 0.05, 0.06)
-	frame.border_color = GOLD.darkened(0.15)
-	frame.set_border_width_all(2)
-	frame.set_corner_radius_all(14)
-	frame.shadow_color = Color(0, 0, 0, 0.6)
-	frame.shadow_size = 18
-	frame.shadow_offset = Vector2(0, 6)
-	draw_style_box(frame, r)
-	var inner := StyleBoxFlat.new()
-	inner.draw_center = false
-	inner.border_color = Color(GOLD, 0.22)
-	inner.set_border_width_all(1)
-	inner.set_corner_radius_all(9)
-	draw_style_box(inner, r.grow(-7))
+	var shadow := StyleBoxFlat.new()
+	shadow.bg_color = Color(0, 0, 0, 0)
+	shadow.set_corner_radius_all(14)
+	shadow.shadow_color = Color(0, 0, 0, 0.65)
+	shadow.shadow_size = 20
+	shadow.shadow_offset = Vector2(0, 8)
+	draw_style_box(shadow, r)
+	draw_style_box(LauncherStyle.forged_style("panel"), r)
 	# Cabecera: titulo y filete con rombo, igual que el titulo de la biblioteca.
-	_title_text(Assets.port_label(1), Vector2(r.get_center().x, r.position.y + 48), 24)
+	_title_text(Assets.port_label(1).to_upper(), Vector2(r.get_center().x, r.position.y + 49), LauncherStyle.MODAL_TITLE_SIZE)
 	_rule(r.get_center().x, r.position.y + 68, r.size.x / 2.0 - 40)
 	_medallion(_close_center(), 15.0, "close", _hover == "close")
 	var spanish := Assets.lang == "s"
@@ -579,44 +595,39 @@ func _draw_panel() -> void:
 	var keys := ["slider"] + OPTION_KEYS
 	for row in 6:
 		var line := _row_rect(row)
-		var hot: bool = _focused_row == row or _hover == keys[row] or (row == 0 and _dragging)
-		if _focused_row == row:
+		var hot: bool = (_keyboard_focus and _focused_row == row) or _hover == keys[row] or (row == 0 and _dragging)
+		if _keyboard_focus and _focused_row == row:
 			_round_rect(line, Color(GOLD, 0.07), 8)
-		_label_mid(names[row], Vector2(r.position.x + 36, line.get_center().y), 17, GOLD_LIGHT)
+		_label_mid(names[row], Vector2(r.position.x + 36, line.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
 		var box := _control_rect(row)
-		_round_rect(box, Color(0.035, 0.025, 0.03), 7, GOLD if hot else Color(GOLD, 0.35))
+		draw_style_box(LauncherStyle.forged_style("control_hot" if hot else "control"), box)
 		if row == 0:
 			_draw_slider()
 		else:
 			_draw_selector(box, values[row - 1], hot)
 	if _mobile_controls():
-		_label_mid("Control táctil" if spanish else "Touch controls", Vector2(r.position.x + 36, _control_rect(6).get_center().y), 17, GOLD_LIGHT)
+		_label_mid("Control táctil" if spanish else "Touch controls", Vector2(r.position.x + 36, _control_rect(6).get_center().y), 16, Color(0.96, 0.93, 0.85), true)
 		for mode in ["hold", "menu"]:
 			var box := _mode_rect(mode)
 			var selected: bool = pointer_mode == mode
-			_round_rect(box, Color(GOLD, 0.16) if selected else STONE, 7, GOLD if selected else Color(GOLD, 0.35))
+			draw_style_box(LauncherStyle.forged_style("accent" if selected else "control"), box)
 			var label := ("Mantener" if spanish else "Hold") if mode == "hold" else ("Menú" if spanish else "Menu")
-			var width := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-			_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 16, GOLD_LIGHT if selected else GOLD)
+			var lbl_font := _bold_font if (selected and _bold_font != null) else _font
+			var width := lbl_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 15, Color.WHITE if selected else Color(GOLD_LIGHT, 0.72), selected)
 	var reset_box := _save_rect("reset")
-	var reset_hot := _hover == "reset" or (_focused_row == _reset_row() and _save_choice == "reset")
-	_label_mid("Partida" if spanish else "Save data", Vector2(r.position.x + 36, reset_box.get_center().y), 17, GOLD_LIGHT)
-	_round_rect(reset_box, Color(0.20, 0.035, 0.03), 7, GOLD if reset_hot else Color(GOLD, 0.35))
+	var reset_hot := _hover == "reset" or (_keyboard_focus and _focused_row == _reset_row() and _save_choice == "reset")
+	_label_mid("Partida" if spanish else "Save data", Vector2(r.position.x + 36, reset_box.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
+	draw_style_box(LauncherStyle.forged_style("danger_hover" if reset_hot else "danger"), reset_box)
 	var reset_label := "Reiniciar…" if spanish else "Reset…"
-	_label_mid(reset_label, reset_box.get_center() - Vector2(_font.get_string_size(reset_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x / 2.0, 0), 16, GOLD_LIGHT)
+	var reset_font := _bold_font if _bold_font != null else _font
+	_label_mid(reset_label, reset_box.get_center() - Vector2(reset_font.get_string_size(reset_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
 	if _pack_available():
 		var pack_box := _save_rect("pack")
-		var pack_hot := _hover == "pack" or (_focused_row == _reset_row() and _save_choice == "pack")
-		_round_rect(pack_box, STONE, 7, GOLD if pack_hot else Color(GOLD, 0.35))
+		var pack_hot := _hover == "pack" or (_keyboard_focus and _focused_row == _reset_row() and _save_choice == "pack")
+		draw_style_box(LauncherStyle.forged_style("control_hot" if pack_hot else "control"), pack_box)
 		var pack_label := "Importar .pck…" if spanish else "Import .pck…"
-		_label_mid(pack_label, pack_box.get_center() - Vector2(_font.get_string_size(pack_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x / 2.0, 0), 16, GOLD_LIGHT)
-	if LauncherSettings.improved_card_texts:
-		var foot := r.end.y - 34
-		draw_line(Vector2(r.position.x + 36, foot - 16), Vector2(r.end.x - 36, foot - 16), Color(GOLD, 0.18), 1.0, true)
-		var status: String = CardTranslations.status_text(spanish)
-		var width := minf(_font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, r.size.x - 72)
-		draw_string(_font, Vector2(r.get_center().x - width / 2.0, foot + _baseline(13)), status,
-			HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 72, 13, Color(GOLD_LIGHT, 0.6))
+		_label_mid(pack_label, pack_box.get_center() - Vector2(reset_font.get_string_size(pack_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
 
 
 ## Selector: valor centrado entre dos chevrones que indican que se puede cambiar.
@@ -650,10 +661,11 @@ func _draw_slider() -> void:
 
 
 ## Texto centrado verticalmente en `left_mid.y` (por altura de letra, no por linea base).
-func _label_mid(text: String, left_mid: Vector2, size: int, color: Color) -> void:
+func _label_mid(text: String, left_mid: Vector2, size: int, color: Color, bold := false) -> void:
+	var font := _bold_font if (bold and _bold_font != null) else _font
 	var pos := Vector2(left_mid.x, left_mid.y + _baseline(size))
-	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.7))
-	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 3, Color(0, 0, 0, 0.65))
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
 func _baseline(size: int) -> float:
@@ -679,11 +691,16 @@ func _rule(mid: float, y: float, half: float) -> void:
 
 
 func _title_text(text: String, center: Vector2, size: int) -> void:
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var pos := Vector2(center.x - w / 2.0, center.y)
-	draw_string_outline(_font, pos + Vector2(2, 3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0, 0, 0.6))
-	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, OUTLINE)
-	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, GOLD)
+	var font := _title_font if _title_font != null else _font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var ascent := font.get_ascent(size)
+	var line_h := font.get_height(size)
+	_panel_title.text = text
+	_panel_title.add_theme_font_size_override("font_size", size)
+	_panel_title.position = Vector2(center.x - w / 2.0 - 16.0, center.y - ascent)
+	_panel_title.size = Vector2(w + 32.0, line_h + 8.0)
+	if _panel_title.material is ShaderMaterial:
+		LauncherStyle.update_gold_text_material(_panel_title.material as ShaderMaterial, font, size)
 
 
 func _diamond(c: Vector2, d: float, color: Color) -> void:
@@ -706,4 +723,5 @@ static func _rasterize(svg: String) -> Dictionary:
 				total += a
 	var size := Vector2(image.get_size())
 	var centroid := sum / total if total > 0.0 else size / 2.0
+	image.generate_mipmaps()
 	return {"tex": ImageTexture.create_from_image(image), "offset": (size / 2.0 - centroid) / size.x}

@@ -18,6 +18,8 @@ const FOLDER_NAME := "Power of Chaos Remake"
 const FOLDER_MIME := "application/vnd.google-apps.folder"
 const FILE_FIELDS := "id,md5Checksum,modifiedTime,appProperties"
 const ENTRY_TIMEOUT := "Se agotó el tiempo de sincronización. / Sync timed out."
+const SAVE_CHANGED := "La partida cambió. Vuelve a sincronizar antes de elegir. / The save changed. Sync again before choosing."
+const UNVERIFIED_SAVE := "No se pudo verificar la partida de Drive. / Could not verify the Drive save."
 const PENDING := "Hay cambios en Drive; se aplicarán en la próxima sincronización del selector. / Drive changes will apply the next time the game selector syncs."
 const Store = preload("res://core/save_store.gd")
 const CHECKPOINT_KEY := "duel-in-progress.bin"
@@ -196,6 +198,11 @@ func _on_saved() -> void:
 		_upload_timer.stop()
 		return
 	_upload_timer.start(upload_delay)
+
+
+## El mazo se guardó, pero la nueva etapa del match aún necesita un reintento.
+func defer_upload() -> void:
+	_upload_timer.stop()
 
 
 # --- vinculacion ---------------------------------------------------------------------------
@@ -517,6 +524,11 @@ func _sync_once(allow_download: bool) -> String:
 	if SaveData.data.is_empty() or SaveData.persistence_error != "":
 		return ("No se pudo cargar la partida local. / Could not load the local save."
 				if allow_download else "")
+	if SaveData.write_pending:
+		# No tomar el archivo anterior en disco como el progreso de esta sesión.
+		if not allow_download or not SaveData.save():
+			return "No se pudo guardar la partida local. / Could not write the local save."
+		_upload_timer.stop() # esta misma sincronización ya se encarga del guardado
 	if not await _ensure_token():
 		return detail
 	var lookup := await _find_remote()
@@ -524,7 +536,9 @@ func _sync_once(allow_download: bool) -> String:
 		return lookup.error
 	_remote = lookup.get("file", {})
 	var error := await _sync_save(allow_download)
-	if error != "" or state == "conflict":
+	# Tampoco propagar bajas del duelo o de repeticiones si el perfil aún
+	# necesita una descarga o una decisión desde el selector.
+	if error != "" or state == "conflict" or _notice == PENDING:
 		return error
 	return await _sync_files(allow_download)
 
@@ -532,32 +546,37 @@ func _sync_once(allow_download: bool) -> String:
 func _sync_save(allow_download: bool) -> String:
 	var local_md5 := FileAccess.get_md5(SaveData.path()) if FileAccess.file_exists(SaveData.path()) else ""
 	var remote_md5 := str(_remote.get("md5Checksum", ""))
-	match decide(local_md5, remote_md5, _sync.get("local_md5", ""), _sync.get("remote_md5", "")):
+	if not _remote.is_empty() and (remote_md5.length() != 32 or not remote_md5.is_valid_hex_number(false)):
+		return UNVERIFIED_SAVE
+	var recovering := FileAccess.file_exists(SaveData.recovery_path())
+	var action := decide(local_md5, remote_md5, _sync.get("local_md5", ""), _sync.get("remote_md5", ""))
+	if recovering and remote_md5 != "":
+		# El MD5 de un respaldo antiguo también parece un cambio local.
+		action = "none" if local_md5 == remote_md5 else "conflict"
+	match action:
 		"none":
 			_record(local_md5, remote_md5)
 			return ""
 		"upload":
 			return await _upload()
-		"download":
+		"download", "conflict":
 			if not allow_download:
 				_notice = PENDING
 				return ""
 			var body := await _download()
 			if body.has("error"):
 				return body.error
-			return _apply_remote(body.data, remote_md5)
-		"conflict":
-			if not allow_download:
-				_notice = PENDING
-				return ""
-			var body := await _download()
-			if body.has("error"):
-				return body.error
-			var parsed: Variant = JSON.parse_string(body.data.get_string_from_utf8())
+			if FileAccess.get_md5(SaveData.path()) != local_md5:
+				return SAVE_CHANGED
+			if action == "download":
+				return _apply_remote(body.data, remote_md5)
+			var parsed: Variant = Store.parse_save(body.data.get_string_from_utf8())
 			if not Store.valid(parsed):
 				return _invalid_remote(parsed)
 			_remote_body = body.data
 			conflict = {
+				"local_md5": local_md5,
+				"recovery": recovering,
 				"local": summary(SaveData.data, device_name(), FileAccess.get_modified_time(SaveData.path())),
 				"remote": summary(parsed, str(_remote.get("appProperties", {}).get("device", "?")),
 						int(Time.get_unix_time_from_datetime_string(str(_remote.get("modifiedTime", "")).left(19)))),
@@ -634,6 +653,7 @@ static func local_path(key: String) -> String:
 
 
 func _sync_files(allow_download: bool) -> String:
+	var profile := SaveData.data
 	var listing := await _remote_files()
 	if listing.has("error"):
 		return listing.error
@@ -645,13 +665,30 @@ func _sync_files(allow_download: bool) -> String:
 	for key in remote: keys[key] = true
 	for key in records: keys[key] = true
 	var changed_here := false
+	var error := ""
 	for key: String in keys:
+		if not is_same(profile, SaveData.data):
+			return FILE_SYNC_CHANGED
 		var path := local_path(key)
 		if path == "":
 			continue
 		var record: Array = records.get(key, ["", "", ""])
 		var meta: Dictionary = remote.get(key, {})
-		var local_md5 := FileAccess.get_md5(path) if FileAccess.file_exists(path) else ""
+		var exists := FileAccess.file_exists(path)
+		# Si Windows se cerró entre los dos cambios de nombre, la descarga
+		# pendiente distingue esa interrupción de un descarte voluntario.
+		var pending := path + ".download"
+		if not exists and FileAccess.file_exists(pending) and FileAccess.file_exists(pending + ".previous"):
+			if DirAccess.rename_absolute(pending + ".previous", path) != OK:
+				error = "No se pudo restaurar %s. / Could not restore %s." % [key, key]
+				break
+			DirAccess.remove_absolute(pending)
+			exists = true
+			changed_here = true
+		var local_md5 := FileAccess.get_md5(path) if exists else ""
+		if (exists and local_md5 == "") or DirAccess.dir_exists_absolute(path):
+			error = "No se pudo leer %s. / Could not read %s." % [key, key]
+			break
 		var remote_md5 := str(meta.get("md5Checksum", ""))
 		var action := decide_file(local_md5, remote_md5, record[1], record[2])
 		if action == "newest":
@@ -668,62 +705,110 @@ func _sync_files(allow_download: bool) -> String:
 			"upload":
 				var uploaded := await _upload_file(key, path, str(meta.get("id", record[0])))
 				if uploaded.has("error"):
-					return uploaded.error
+					error = uploaded.error
+					break
 				records[key] = [uploaded.id, uploaded.local, uploaded.remote]
 			"download":
 				var body := await _api_request(HTTPClient.METHOD_GET, "%s/drive/v3/files/%s?alt=media" % [_api, meta.id])
 				if body.code != 200:
-					return _error_text(body, _json(body))
-				var err := _write_file(path, body.body)
+					error = _error_text(body, _json(body))
+					break
+				# El jugador pudo importar otra partida o cambiar el archivo durante la petición.
+				if not is_same(profile, SaveData.data):
+					return FILE_SYNC_CHANGED
+				if exists != FileAccess.file_exists(path) or (exists and local_md5 != FileAccess.get_md5(path)):
+					error = FILE_SYNC_CHANGED
+					break
+				var err := _write_file(path, body.body, remote_md5)
 				if err != OK:
-					return "No se pudo escribir %s: %s" % [key, error_string(err)]
-				records[key] = [str(meta.id), FileAccess.get_md5(path), remote_md5]
+					error = "No se pudo guardar %s (%s). / Could not save %s (%s)." % [key, error_string(err), key, error_string(err)]
+					break
+				records[key] = [str(meta.id), remote_md5, remote_md5]
 				changed_here = true
 			"delete_local":
 				if DirAccess.remove_absolute(path) != OK:
-					return "No se pudo borrar %s." % key
+					error = "No se pudo borrar %s. / Could not delete %s." % [key, key]
+					break
 				records.erase(key)
 				changed_here = true
 			"delete_remote":
 				var trashed := await _api_request(HTTPClient.METHOD_PATCH, "%s/drive/v3/files/%s?fields=id" % [_api, meta.id],
 						["Content-Type: application/json"], JSON.stringify({"trashed": true}).to_utf8_buffer())
 				if trashed.code not in [200, 404]:
-					return _error_text(trashed, _json(trashed))
+					error = _error_text(trashed, _json(trashed))
+					break
 				records.erase(key)
+	# Si falla un archivo, conservar los acuerdos ya aplicados y refrescar Continuar.
 	_sync["files"] = records
 	_save_state()
 	if changed_here:
 		files_replaced.emit()
-	return ""
+	return error
+
+
+const FILE_SYNC_CHANGED := "Los datos locales cambiaron. Vuelve a sincronizar. / Local data changed. Sync again."
+const INCOMPLETE_LIST := "La lista de archivos de Drive está incompleta. / The Drive file list is incomplete."
 
 
 func _remote_files() -> Dictionary:
 	if _sync.get("folder_id", "") == "":
-		return {"files": {}}
+		return {"error": INCOMPLETE_LIST}
+	# Solo una lista completa permite inferir que el otro equipo borró un archivo.
+	var fields := "nextPageToken,incompleteSearch,files(%s)" % FILE_FIELDS
 	var url := "%s/drive/v3/files?q=%s&pageSize=1000&fields=%s&spaces=drive" % [_api,
-			("'%s' in parents and trashed = false" % _sync.folder_id).uri_encode(), ("files(%s,name)" % FILE_FIELDS).uri_encode()]
-	var response := await _api_request(HTTPClient.METHOD_GET, url)
-	var data := _json(response)
-	if response.code == 404:
-		return {"files": {}}
-	if response.code != 200 or not data.get("files") is Array:
-		return {"error": _error_text(response, data)}
+			("'%s' in parents and trashed = false" % _sync.folder_id).uri_encode(), fields.uri_encode()]
 	var out := {}
-	for file: Dictionary in data.files:
-		var key := str(file.get("appProperties", {}).get("sync_key", ""))
-		if key != "" and not out.has(key):
-			out[key] = file
+	var known := {}
+	var records: Dictionary = _sync.get("files", {})
+	for key in records:
+		var record: Variant = records[key]
+		if not record is Array or record.size() != 3:
+			return {"error": INCOMPLETE_LIST}
+		known[record[0]] = key
+	var seen := {}
+	var page := url
+	var found_save := false
+	while true:
+		var response := await _api_request(HTTPClient.METHOD_GET, page)
+		var data := _json(response)
+		if response.code != 200:
+			return {"error": _error_text(response, data)}
+		if not data.get("files") is Array or data.get("incompleteSearch", false):
+			return {"error": INCOMPLETE_LIST}
+		for file: Variant in data.files:
+			if not file is Dictionary or not file.get("id") is String or file.id == "" \
+					or not file.get("appProperties", {}) is Dictionary:
+				return {"error": INCOMPLETE_LIST}
+			if file.id == _sync.get("file_id", ""):
+				found_save = true
+			var key := str(file.get("appProperties", {}).get("sync_key", ""))
+			if known.has(file.id) and known[file.id] != key:
+				return {"error": INCOMPLETE_LIST}
+			if local_path(key) == "":
+				continue
+			if not file.get("md5Checksum") is String or file.md5Checksum.length() != 32 \
+					or not file.md5Checksum.is_valid_hex_number(false):
+				return {"error": INCOMPLETE_LIST}
+			if not out.has(key):
+				out[key] = file
+		var token: Variant = data.get("nextPageToken", "")
+		if not token is String or seen.has(token):
+			return {"error": INCOMPLETE_LIST}
+		if token == "":
+			break
+		seen[token] = true
+		page = url + "&pageToken=" + token.uri_encode()
+	# Una carpeta inaccesible también puede devolver 200 con cero resultados.
+	if not found_save:
+		return {"error": INCOMPLETE_LIST}
 	return {"files": out}
 
 
 func _upload_file(key: String, path: String, file_id: String) -> Dictionary:
 	var content := FileAccess.get_file_as_bytes(path)
-	if content.is_empty():
-		return {"error": "No se pudo leer %s." % key}
-	var digest := HashingContext.new()
-	digest.start(HashingContext.HASH_MD5)
-	digest.update(content)
-	var local_md5 := digest.finish().hex_encode()
+	if content.is_empty() or not _valid_file(path, key == CHECKPOINT_KEY):
+		return {"error": "Archivo local dañado: %s. / Damaged local file: %s." % [key, key]}
+	var local_md5 := _save_md5(content)
 	var properties := {"sync_key": key, "device": device_name(), "platform": OS.get_name()}
 	var response: Dictionary
 	if file_id != "":
@@ -737,25 +822,55 @@ func _upload_file(key: String, path: String, file_id: String) -> Dictionary:
 		response = await _multipart(HTTPClient.METHOD_POST, "", {"name": key.replace("/", "-"), "parents": [_sync.folder_id],
 				"mimeType": BINARY_MIME, "appProperties": properties}, content, BINARY_MIME)
 	var meta := _json(response)
-	if response.code != 200 or not meta.has("md5Checksum"):
+	if response.code != 200 or not meta.has("md5Checksum") or not meta.has("id"):
 		return {"error": _error_text(response, meta)}
+	if meta.md5Checksum != local_md5:
+		return {"error": "Drive recibió datos distintos. / Drive received different data."}
 	return {"id": str(meta.id), "local": local_md5, "remote": str(meta.md5Checksum)}
 
 
-## Reemplazo atomico: un cierre a mitad de la descarga no deja un duelo o repeticion cortados.
-static func _write_file(path: String, content: PackedByteArray) -> Error:
+static func _valid_file(path: String, checkpoint: bool) -> bool:
+	if checkpoint:
+		return not preload("res://core/duel_checkpoint_store.gd").read_path(path).is_empty()
+	return load("res://duel/core/ydr.gd").load_file(path) != null
+
+
+## Comprobar en disco el contenido recibido antes de sustituir la copia local.
+static func _write_file(path: String, content: PackedByteArray, expected_md5: String) -> Error:
 	var err := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if err != OK:
 		return err
 	var temporary := path + ".download"
+	var previous := temporary + ".previous"
+	if FileAccess.file_exists(previous):
+		err = DirAccess.remove_absolute(previous)
+		if err != OK:
+			return err
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
 	file.store_buffer(content)
+	file.flush()
+	err = file.get_error()
 	file.close()
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
-	return DirAccess.rename_absolute(temporary, path)
+	if err == OK and (FileAccess.get_md5(temporary) != expected_md5 \
+			or not _valid_file(temporary, path.get_file() == CHECKPOINT_KEY)):
+		err = ERR_FILE_CORRUPT
+	# En Windows DirAccess puede eliminar el destino antes de mover el temporal.
+	# Apartarlo en la misma carpeta permite deshacer el cambio si falla el segundo paso.
+	var keep := OS.has_feature("windows") and FileAccess.file_exists(path)
+	if err == OK and keep:
+		err = DirAccess.rename_absolute(path, previous)
+	if err == OK:
+		err = DirAccess.rename_absolute(temporary, path)
+		if keep:
+			if err == OK:
+				DirAccess.remove_absolute(previous)
+			elif not FileAccess.file_exists(path) and DirAccess.rename_absolute(previous, path) != OK:
+				return err # Conservar ambos archivos para reintentar la recuperación.
+	if err != OK:
+		DirAccess.remove_absolute(temporary)
+	return err
 
 
 func _ensure_folder() -> String:
@@ -772,7 +887,7 @@ func _ensure_folder() -> String:
 
 ## keep: "local" sube esta partida sobre Drive; "remote" aplica la de Drive aqui.
 func resolve_conflict(keep: String) -> void:
-	if state != "conflict" or _busy:
+	if state != "conflict" or _busy or keep not in ["local", "remote"]:
 		return
 	_busy = true
 	_notice = ""
@@ -780,10 +895,19 @@ func resolve_conflict(keep: String) -> void:
 	var error := ""
 	if not await _ensure_token():
 		error = detail
-	elif keep == "remote":
-		error = _apply_remote(_remote_body, str(_remote.get("md5Checksum", "")))
 	else:
-		error = await _upload()
+		# La ventana puede quedar abierta mientras otro dispositivo sigue jugando.
+		var lookup := await _find_remote()
+		var latest: Dictionary = lookup.get("file", {})
+		if lookup.has("error"):
+			error = lookup.error
+		elif latest.get("id") != _remote.get("id") or latest.get("md5Checksum") != _remote.get("md5Checksum") \
+				or FileAccess.get_md5(SaveData.path()) != conflict.local_md5:
+			error = SAVE_CHANGED
+		elif keep == "remote":
+			error = _apply_remote(_remote_body, str(_remote.md5Checksum))
+		else:
+			error = await _upload()
 	conflict = {}
 	_remote_body = PackedByteArray()
 	if error == "":
@@ -809,7 +933,7 @@ static func summary(save: Dictionary, device: String, time: int) -> Dictionary:
 
 
 func _apply_remote(body: PackedByteArray, remote_md5: String) -> String:
-	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	var parsed: Variant = Store.parse_save(body.get_string_from_utf8())
 	if not Store.valid(parsed):
 		return _invalid_remote(parsed)
 	# Volumen, silencio y modo tactil son de cada dispositivo.
@@ -822,6 +946,8 @@ func _apply_remote(body: PackedByteArray, remote_md5: String) -> String:
 		return "No se pudo escribir la partida: %s" % error_string(err)
 	SaveData.load_or_create()
 	_upload_timer.stop() # la recarga puede guardar (migracion); no es un cambio propio
+	if SaveData.persistence_error != "" or SaveData.write_pending:
+		return "No se pudo recargar la partida local. / Could not reload the local save."
 	_record(FileAccess.get_md5(SaveData.path()), remote_md5)
 	save_replaced.emit()
 	return ""
@@ -838,6 +964,9 @@ func _record(local_md5: String, remote_md5: String) -> void:
 	_sync["remote_md5"] = remote_md5
 	last_sync = int(Time.get_unix_time_from_system())
 	_save_state()
+	if local_md5 != "" and remote_md5 != "" and FileAccess.file_exists(SaveData.recovery_path()) \
+			and local_md5 == FileAccess.get_md5(SaveData.path()):
+		DirAccess.remove_absolute(SaveData.recovery_path())
 
 
 # --- Drive ---------------------------------------------------------------------------------
@@ -847,6 +976,8 @@ func _find_remote() -> Dictionary:
 		var response := await _api_request(HTTPClient.METHOD_GET, "%s/drive/v3/files/%s?fields=%s,trashed" % [_api, _sync.file_id, FILE_FIELDS])
 		var meta := _json(response)
 		if response.code == 200 and not meta.get("trashed", false):
+			if meta.get("id") != _sync.file_id:
+				return {"error": UNVERIFIED_SAVE}
 			return {"file": meta}
 		if response.code not in [404, 200]:
 			return {"error": _error_text(response, meta)}
@@ -854,10 +985,16 @@ func _find_remote() -> Dictionary:
 	var folder := await _query("name = '%s' and mimeType = '%s' and trashed = false" % [FOLDER_NAME, FOLDER_MIME], "id")
 	if folder.has("error"):
 		return folder
+	# Los identificadores y las bajas pertenecen a la carpeta del último
+	# acuerdo. Una carpeta distinta o recién creada empieza sin historial.
+	var folder_id: String = "" if folder.files.is_empty() else folder.files[0].id
+	if folder_id == "" or folder_id != _sync.get("folder_id", ""):
+		for key in ["files", "local_md5", "remote_md5"]:
+			_sync.erase(key)
 	if folder.files.is_empty():
 		_sync.erase("folder_id")
 		return {}
-	_sync["folder_id"] = str(folder.files[0].id)
+	_sync["folder_id"] = folder_id
 	var found := await _query("name = '%s' and '%s' in parents and trashed = false" % [SaveData.FILE_NAME, _sync.folder_id], FILE_FIELDS)
 	if found.has("error"):
 		return found
@@ -869,22 +1006,26 @@ func _find_remote() -> Dictionary:
 
 
 func _query(q: String, fields: String) -> Dictionary:
-	var url := "%s/drive/v3/files?q=%s&orderBy=modifiedTime%%20desc&fields=%s&spaces=drive" % [_api, q.uri_encode(), ("files(%s)" % fields).uri_encode()]
+	var requested := "nextPageToken,incompleteSearch,files(%s)" % fields
+	var url := "%s/drive/v3/files?q=%s&orderBy=modifiedTime%%20desc&fields=%s&spaces=drive" % [_api, q.uri_encode(), requested.uri_encode()]
 	var response := await _api_request(HTTPClient.METHOD_GET, url)
 	var data := _json(response)
 	if response.code != 200 or not data.get("files") is Array:
 		return {"error": _error_text(response, data)}
+	if data.get("incompleteSearch", false) or (data.files.is_empty() and data.get("nextPageToken", "") != ""):
+		return {"error": INCOMPLETE_LIST}
+	if not data.files.is_empty():
+		var first: Variant = data.files[0]
+		if not first is Dictionary or not first.get("id") is String or first.id.is_empty():
+			return {"error": UNVERIFIED_SAVE}
 	return {"files": data.files}
 
 
 func _upload() -> String:
 	var content := FileAccess.get_file_as_bytes(SaveData.path())
-	if content.is_empty():
+	if content.is_empty() or not Store.valid(Store.parse_save(content.get_string_from_utf8())):
 		return "No se pudo leer la partida local. / Could not read the local save."
-	var digest := HashingContext.new()
-	digest.start(HashingContext.HASH_MD5)
-	digest.update(content)
-	var uploaded_md5 := digest.finish().hex_encode()
+	var uploaded_md5 := _save_md5(content)
 	var properties := {"device": device_name(), "platform": OS.get_name()}
 	var response: Dictionary
 	if _sync.get("file_id", "") != "":
@@ -896,8 +1037,10 @@ func _upload() -> String:
 		response = await _multipart(HTTPClient.METHOD_POST, "", {"name": SaveData.FILE_NAME, "parents": [_sync.folder_id],
 				"mimeType": "application/json", "appProperties": properties}, content)
 	var meta := _json(response)
-	if response.code != 200 or not meta.has("md5Checksum"):
+	if response.code != 200 or not meta.has("id"):
 		return _error_text(response, meta)
+	if meta.get("md5Checksum") != uploaded_md5:
+		return "Drive no confirmó la partida enviada. / Drive did not confirm the uploaded save."
 	_sync["file_id"] = str(meta.id)
 	_remote = meta
 	# Otro guardado puede reemplazar el archivo mientras Drive recibe estos bytes.
@@ -919,10 +1062,19 @@ static func multipart_body(metadata: Dictionary, content: PackedByteArray, bound
 	return body
 
 
+static func _save_md5(content: PackedByteArray) -> String:
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_MD5)
+	digest.update(content)
+	return digest.finish().hex_encode()
+
+
 func _download() -> Dictionary:
 	var response := await _api_request(HTTPClient.METHOD_GET, "%s/drive/v3/files/%s?alt=media" % [_api, _remote.id])
 	if response.code != 200:
 		return {"error": _error_text(response, _json(response))}
+	if _save_md5(response.body) != _remote.get("md5Checksum"):
+		return {"error": SAVE_CHANGED}
 	return {"data": response.body}
 
 

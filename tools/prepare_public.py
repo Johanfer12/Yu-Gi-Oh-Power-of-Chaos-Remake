@@ -10,7 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_LICENSE_FILES = {"LICENSES/Apache-2.0.txt", "NOTICE"}
-TOP = PROJECT_LICENSE_FILES | {"docs/ANDROID_UPDATES.md", "docs/PRIVACY.md","RELEASE_NOTES.md", "README.md", "README.es.md", "THIRD_PARTY_NOTICES.md", ".gitattributes", "docs/LAUNCHER_SETTINGS.md", "docs/CARD_TRANSLATIONS.md", "docs/MODDING.md", "game/translations/spanish-card-catalog.json"}
+TOP = PROJECT_LICENSE_FILES | {"docs/ANDROID_UPDATES.md", "docs/PRIVACY.md","RELEASE_NOTES.md", "README.md", "README.es.md", "THIRD_PARTY_NOTICES.md", ".gitattributes", "docs/LAUNCHER_SETTINGS.md", "docs/CARD_TRANSLATIONS.md", "docs/CUSTOM_PACKS.md", "docs/MODDING.md", "game/translations/spanish-card-catalog.json"}
 TOOL_TOP = {"tools/pyproject.toml", "tools/prepare_public.py", "tools/build_windows.py", "tools/importer_entry.py", "tools/trace_logo_contours.py",
             "tools/tests/test_public_import.py", "tools/tests/test_media_import.py",
             "tools/tests/test_compact_import.py", "tools/configure_android_builder.py", "tools/tests/test_android_builder.py", "tools/tests/test_android_toolchain.py", "tools/tests/test_updater.py", "tools/tests/test_card_translations.py", "tools/tests/test_reviewed_card_pack.py",
@@ -32,7 +32,18 @@ MOD_FILES = {"game/tests/mod_cards_test.gd", "game/tests/mod_events_test.gd", "g
              "docs/examples/dummy-card-mod/mod.json", "docs/examples/dummy-card-mod/cards.json"}
 MOD_EXAMPLE_ART = {"docs/examples/dummy-card-mod/assets/common/card/test_dragon.png",
                    "docs/examples/dummy-card-mod/assets/common/mini/test_dragon.png"}
-LAUNCHER_ART = {"game/assets/icons/launcher.svg", "game/assets/icons/launcher.ico"}
+LAUNCHER_ART = {
+    "game/assets/icons/launcher.svg",
+    "game/assets/icons/launcher.ico",
+    "game/assets/fonts/CinzelDecorative-Bold.ttf",
+    "game/assets/icons/egypt/ankh.svg",
+    "game/assets/icons/egypt/anubis.svg",
+    "game/assets/icons/egypt/djed-pillar.svg",
+    "game/assets/icons/egypt/eye-of-horus.svg",
+    "game/assets/icons/egypt/gold-scarab.svg",
+    "game/assets/icons/egypt/great-pyramid.svg",
+    "game/assets/icons/egypt/horus.svg",
+}
 README_SCREENSHOTS = {"docs/images/launcher-library-en.png", "docs/images/launcher-import-en.png"}
 
 

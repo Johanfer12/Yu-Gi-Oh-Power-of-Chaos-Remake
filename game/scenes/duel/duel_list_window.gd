@@ -173,6 +173,8 @@ func _slot_pos(i: int) -> Vector2i:
 
 ## Posicion del raton segun los eventos recibidos (tambien los inyectados por las pruebas).
 var _pointer := Vector2i(-1, -1)
+var _preview_point := Vector2i(-1, -1)
+var _preview_still := 0
 
 
 func _input(event: InputEvent) -> void:
@@ -245,6 +247,7 @@ func _frame() -> void:
 	highlight = false
 	if t == 0:
 		_input_frame()
+	if hovered < 0: _preview_point = Vector2i(-1, -1)
 	_left = false
 	_right = false
 	_wheel = 0
@@ -352,6 +355,15 @@ func _list_input() -> void:
 
 ## Ficha de detalle de la carta senalada (DAT_005af708).
 func _preview(index: int) -> void:
+	# Y42d8f0 solo señala el objeto. Y4378a0 pide su ficha tras cuatro
+	# consultas inmóviles. Elegir rápidamente un candidato no cambia el panel.
+	if game == "yugi" and loc == -1 and mode == 1:
+		if _pointer != _preview_point:
+			_preview_point = _pointer
+			_preview_still = 0
+			return
+		_preview_still += 1
+		if _preview_still != 4: return
 	if scene != null and scene.has_method("_set_preview"):
 		var ix := duel.f4073f0(index)
 		scene._set_preview(duel.cards.id_of(ix) if ix != 0 and not native_face_down else -1)

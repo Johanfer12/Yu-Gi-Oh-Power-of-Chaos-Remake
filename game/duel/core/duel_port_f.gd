@@ -1112,8 +1112,10 @@ func f403010(entries: int, resolving: int) -> int:
 	return 0
 
 
-## FUN_004030a0: la animacion de cadena ya no esta ocupada.
+## FUN_004030a0: la animacion de cadena ya no esta ocupada (4151b0 == 0).
 func f4030a0() -> int:
+	if chain_objects_busy_query.is_valid():
+		return int(not bool(chain_objects_busy_query.call()))
 	return int(not anim_busy())
 
 

@@ -22,9 +22,14 @@ func port_label(index: int) -> String:
 	return str(PORT_LABELS.get(lang, PORT_LABELS[LANG_FALLBACK])[index])
 
 
+const MAX_HD_TEXTURES := 120
+const AssetPacks = preload("res://core/asset_packs.gd")
+
 var lang := "s"
 var _index := {}        # ruta relativa en minusculas -> ruta absoluta
+var _pack_paths := {}   # ruta absoluta -> true si proviene de un pack personalizado
 var _textures := {}     # ruta absoluta -> Texture2D
+var _hd_lru: Array[String] = [] # cola LRU para texturas HD de packs (>256 px) para acotar RAM en Android
 var _layouts := {}      # ruta absoluta -> Layout
 var _missing := {}      # Un aviso por recurso ausente, aunque se solicite cada fotograma.
 var _voice_packs := {}
@@ -41,7 +46,9 @@ func _ready() -> void:
 
 func reindex() -> void:
 	_index.clear()
+	_pack_paths.clear()
 	_textures.clear()
+	_hd_lru.clear()
 	_layouts.clear()
 	_missing.clear()
 	var index_file := Paths.cmdline_value("asset-index")
@@ -51,9 +58,14 @@ func reindex() -> void:
 			var root_a := str(cached.get("root", "")).replace("\\", "/").rstrip("/")
 			var root_b := Paths.data_dir.replace("\\", "/").rstrip("/")
 			if root_a == root_b and cached.get("files") is Dictionary:
-				_index = cached["files"]
+				_index = cached["files"].duplicate()
 	if _index.is_empty() and DirAccess.dir_exists_absolute(Paths.data_dir):
 		_scan(Paths.data_dir, "")
+	# Capa de overrides de packs personalizados (cartas HD, fundas, tapetes, voces).
+	# Se escanean despues de data/ en orden de prioridad sin modificar los archivos importados.
+	if Paths.cmdline_value("no-packs") == "":
+		for pack_dir in AssetPacks.enabled_pack_dirs():
+			_scan(pack_dir, "", true)
 	_apply_mods()
 	_voice_packs.clear()
 	var voices: Variant = read_json("voice_manifest.json")
@@ -139,7 +151,12 @@ func _lookup(rel: String) -> String:
 	if path == "" and rel.ends_with(".wav"):
 		path = _index.get(rel.trim_suffix(".wav") + ".ogg", "")
 	if path == "" and rel.ends_with(".png"):
-		path = _index.get(rel.trim_suffix(".png") + ".webp", "")
+		var stem := rel.trim_suffix(".png")
+		path = _index.get(stem + ".webp", "")
+		if path == "":
+			path = _index.get(stem + ".jpg", "")
+		if path == "":
+			path = _index.get(stem + ".jpeg", "")
 	return path
 
 
@@ -165,10 +182,21 @@ func texture(rel_path: String) -> Texture2D:
 		# Equivale a la opcion de importacion fix_alpha_border: evita que el color clave que
 		# queda bajo los pixeles transparentes "sangre" al escalar con filtrado.
 		image.fix_alpha_edges()
+		var is_hd := _pack_paths.has(path) and (image.get_width() > 256 or image.get_height() > 256)
+		if is_hd and not image.has_mipmaps():
+			image.generate_mipmaps()
 		var tex := ImageTexture.create_from_image(image)
 		if is_keyed:
 			tex.set_meta("keyed_alpha", true)
 		_textures[path] = tex
+		if is_hd:
+			_hd_lru.append(path)
+			while _hd_lru.size() > MAX_HD_TEXTURES:
+				var oldest: String = _hd_lru.pop_front()
+				_textures.erase(oldest)
+	elif _hd_lru.has(path):
+		_hd_lru.erase(path)
+		_hd_lru.append(path)
 	return _textures[path]
 
 
@@ -230,7 +258,7 @@ func _scan_mod(mod: Dictionary, abs_dir: String, rel_dir: String, owner: Diction
 		name = dir.get_next()
 
 
-func _scan(abs_dir: String, rel_dir: String) -> void:
+func _scan(abs_dir: String, rel_dir: String, from_pack := false) -> void:
 	var dir := DirAccess.open(abs_dir)
 	if dir == null:
 		return
@@ -240,7 +268,21 @@ func _scan(abs_dir: String, rel_dir: String) -> void:
 		var abs_path := abs_dir.path_join(name)
 		var rel := name if rel_dir == "" else rel_dir + "/" + name
 		if dir.current_is_dir():
-			_scan(abs_path, rel)
+			if not name.begins_with("."):
+				_scan(abs_path, rel, from_pack)
 		else:
-			_index[rel.to_lower()] = abs_path
+			var key := rel.to_lower()
+			if from_pack and key == AssetPacks.PACK_META_NAME:
+				name = dir.get_next()
+				continue
+			_index[key] = abs_path
+			if from_pack:
+				_pack_paths[abs_path] = true
+				# Permite que un pack en .webp/.jpg sobreescriba un .png de data/, y .ogg a .wav.
+				for ext in [".webp", ".jpg", ".jpeg"]:
+					if key.ends_with(ext):
+						_index[key.trim_suffix(ext) + ".png"] = abs_path
+						break
+				if key.ends_with(".ogg"):
+					_index[key.trim_suffix(".ogg") + ".wav"] = abs_path
 		name = dir.get_next()

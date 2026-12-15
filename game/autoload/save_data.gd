@@ -13,6 +13,10 @@ signal saved
 
 var data := {}
 var persistence_error := ""
+## Fallo de escritura reintentable. Una versión incompatible sigue bloqueada
+## por persistence_error hasta que se cargue una partida válida.
+var write_pending := false
+var _recovery_source := ""
 var _startup_checked: Dictionary = {}
 
 
@@ -40,15 +44,27 @@ func path() -> String:
 	return Paths.save_dir.path_join(FILE_NAME)
 
 
+## Esta marca es local. Sobrevive a reinicios y sesiones sin conexión, pero no se
+## exporta con system.json ni acompaña a un reinicio explícito de la partida.
+func recovery_path() -> String:
+	return path() + ".recovery"
+
+
 func load_or_create() -> void:
 	_startup_checked.clear()
 	var loaded := Store.load_save(path())
 	persistence_error = loaded["error"]
+	write_pending = false
+	_recovery_source = ""
 	if persistence_error != "":
 		push_error(persistence_error)
 		data = _new_game()
 		return # No sobrescribir una partida incompatible o que no se pudo preservar.
 	var parsed: Variant = loaded["data"]
+	# SaveData carga antes que CloudSync. La marca se escribe antes de tocar
+	# system.json, también cuando hay que reintentar tras un fallo de disco.
+	if (loaded["recovered"] or parsed == null) and FileAccess.file_exists(Paths.storage_dir.path_join("cloud_sync.cfg")):
+		_recovery_source = "backup" if loaded["recovered"] else "new"
 	if parsed is Dictionary:
 		data = parsed
 		data.get_or_add("seen", {})
@@ -70,7 +86,16 @@ func load_or_create() -> void:
 func save() -> bool:
 	if persistence_error != "":
 		return false
-	var err := Store.write_save(path(), data)
+	var err := OK
+	if _recovery_source != "":
+		err = DirAccess.make_dir_recursive_absolute(Paths.save_dir)
+		if err == OK:
+			err = Store.write_text(recovery_path(), _recovery_source)
+		if err == OK:
+			_recovery_source = ""
+	if err == OK:
+		err = Store.write_save(path(), data)
+	write_pending = err != OK
 	if err != OK:
 		push_error("No se pudo guardar %s: %s" % [path(), error_string(err)])
 		return false
@@ -490,6 +515,8 @@ func reset_game() -> Dictionary:
 	if result.error == "":
 		data = result.data
 		persistence_error = ""
+		write_pending = false
+		_recovery_source = ""
 		_startup_checked.clear()
 	return result
 

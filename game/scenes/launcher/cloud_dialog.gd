@@ -2,14 +2,25 @@ extends AcceptDialog
 ## Ventana de Google Drive del selector: vincular, sincronizar, desconectar y elegir partida
 ## cuando este dispositivo y Drive cambiaron por separado.
 
+const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
 var _buttons: Array[Button] = []
 var _copied_code := ""
+var _body := VBoxContainer.new()
+var _message := Label.new()
 
 
 func _ready() -> void:
-	title = "Google Drive"
-	min_size = Vector2i(470, 0)
-	dialog_autowrap = true
+	title = "GOOGLE DRIVE"
+	min_size = Vector2i(490, 0)
+	max_size = Vector2i(560, 480)
+	wrap_controls = true
+	_body.add_theme_constant_override("separation", 12)
+	_body.add_child(LauncherStyle.make_rule(10.0))
+	_message.custom_minimum_size = Vector2(440, 0)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_body.add_child(_message)
+	add_child(_body)
 	CloudSync.changed.connect(_refresh)
 	custom_action.connect(_action)
 	about_to_popup.connect(_refresh)
@@ -62,8 +73,12 @@ func _refresh() -> void:
 					_add("Abrir página" if spanish else "Open page", "open")
 				_add("Cancelar" if spanish else "Cancel", "cancel")
 			"conflict":
-				lines.append("Esta partida y la de Drive cambiaron por separado. ¿Cuál conservar? La descartada sigue disponible: aquí como respaldo .bak y en Drive en su historial de versiones." if spanish
-						else "This save and the Drive save changed separately. Which one to keep? The other stays available: here as a .bak backup and in Drive's version history.")
+				if CloudSync.conflict.get("recovery", false):
+					lines.append("No se pudo cargar la partida local original. La copia de este dispositivo puede tener menos progreso. Elige qué partida conservar antes de sincronizar." if spanish
+							else "The original local save could not be loaded. This device may have less progress. Choose which save to keep before syncing.")
+				else:
+					lines.append("Esta partida y la de Drive cambiaron por separado. ¿Cuál conservar? La descartada sigue disponible: aquí como respaldo .bak y en Drive en su historial de versiones." if spanish
+							else "This save and the Drive save changed separately. Which one to keep? The other stays available: here as a .bak backup and in Drive's version history.")
 				lines.append("")
 				lines.append(_describe(CloudSync.conflict.local, "Este dispositivo" if spanish else "This device", spanish))
 				lines.append(_describe(CloudSync.conflict.remote, "Drive", spanish))
@@ -92,7 +107,8 @@ func _refresh() -> void:
 					_add("Desconectar" if spanish else "Disconnect", "unlink")
 		if CloudSync.state == "off" and CloudSync.detail != "":
 			lines.append(detail)
-	dialog_text = "\n".join(lines)
+	_message.text = "\n".join(lines)
+	size = Vector2i(490, 0)
 	reset_size()
 
 
@@ -121,8 +137,8 @@ func _action(action: StringName) -> void:
 
 
 static func _describe(side: Dictionary, label: String, spanish: bool) -> String:
-	return ("%s (%s, %s): %d cartas, %d distintas, %d victorias, %d derrotas" if spanish
-			else "%s (%s, %s): %d cards, %d distinct, %d wins, %d losses") % [label, side.device, _date(side.time),
+	return ("%s (%s, %s)\nCartas %d · Distintas %d · Victorias %d · Derrotas %d" if spanish
+			else "%s (%s, %s)\nCards %d · Unique %d · Wins %d · Losses %d") % [label, side.device, _date(side.time),
 			side.cards, side.distinct, side.wins, side.losses]
 
 

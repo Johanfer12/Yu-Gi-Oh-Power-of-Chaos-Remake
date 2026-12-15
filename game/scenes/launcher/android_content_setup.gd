@@ -2,6 +2,8 @@ extends Control
 ## Engine-only Android builds import the user's private PC-generated asset pack.
 const PACK := preload("res://core/android_content_pack.gd")
 const TEXTS := preload("res://scenes/launcher/import_texts.gd")
+const DialogTheme := preload("res://scenes/launcher/dialog_theme.gd")
+const LauncherStyle := preload("res://scenes/launcher/launcher_style.gd")
 var _status: Label
 var _choose: Button
 var _picker: FileDialog
@@ -20,8 +22,9 @@ func _text(key: String) -> String:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = DialogTheme.theme()
 	var background := ColorRect.new()
-	background.color = Color(0.035, 0.025, 0.065)
+	background.color = Color(0.045, 0.030, 0.095)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 	var center := CenterContainer.new()
@@ -29,13 +32,21 @@ func _ready() -> void:
 	add_child(center)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(620, 0)
-	box.add_theme_constant_override("separation", 22)
+	box.add_theme_constant_override("separation", 18)
 	center.add_child(box)
 	var title := Label.new()
-	title.text = _text("pack_replace_title" if replace else "pack_title")
-	title.add_theme_font_size_override("font_size", 34)
+	var title_font := LauncherStyle.title_font()
+	title.text = _text("pack_replace_title" if replace else "pack_title").to_upper()
+	title.add_theme_font_override("font", title_font)
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_constant_override("outline_size", 0)
+	title.add_theme_color_override("font_color", Color.WHITE)
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
+	title.add_theme_constant_override("shadow_offset_y", 2)
+	title.material = LauncherStyle.gold_text_material(title_font, 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	box.add_child(LauncherStyle.make_rule(12.0))
 	var instructions := Label.new()
 	instructions.text = _text("pack_replace_instructions" if replace else "pack_instructions")
 	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

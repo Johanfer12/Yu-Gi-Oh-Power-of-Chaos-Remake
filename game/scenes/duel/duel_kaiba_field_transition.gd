@@ -1,5 +1,6 @@
 extends RefCounted
-## Kaiba435fb0/436180: superficie persistente, fragmentos MT%20 en los ticks impares.
+## Kaiba435fb0/436180: en el tick par se muestra la misma superficie y
+## después se restaura el fondo anterior para el siguiente lote de fragmentos.
 var counter := 0
 var cells: Array[int] = []
 var draws := 0
@@ -14,12 +15,13 @@ func advance(to_counter: int) -> void:
 	while counter < mini(to_counter, 384):
 		counter += 8
 		if counter >= 384 or (counter / 8 & 1) == 0: continue
+		cells.clear()
+		changed = true
 		for _i in counter * 20 / 384:
 			var cell := UiRandom.draw() % 20
 			draws += 1
 			if cell not in cells:
 				cells.append(cell)
-				changed = true
 	if not changed and texture != null: return
 	var image := Image.create(570, 600, false, Image.FORMAT_L8)
 	for cell in cells: image.fill_rect(cell_rect(cell), Color.WHITE)

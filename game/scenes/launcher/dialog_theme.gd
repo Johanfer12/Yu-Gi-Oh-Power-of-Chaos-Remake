@@ -2,12 +2,13 @@ extends RefCounted
 ## Estilo dorado de las ventanas del selector (reiniciar, Google Drive, actualizar, errores),
 ## igual que el panel de ajustes: fondo oscuro, marco dorado, titulo dorado y botones con borde.
 
+const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
 const GOLD := Color(1.0, 0.82, 0.3)
 const GOLD_LIGHT := Color(1.0, 0.95, 0.7)
 const OUTLINE := Color(0.35, 0.08, 0.02)
-const BACKGROUND := Color(0.075, 0.05, 0.06)
-const DANGER := Color(0.20, 0.035, 0.03)
-const TITLE_HEIGHT := 46
+const BACKGROUND := Color(0.055, 0.036, 0.105)
+const DANGER := Color(0.24, 0.045, 0.06)
+const TITLE_HEIGHT := 54
 const CLOSE_SVG := "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#%s' stroke-width='2.4' stroke-linecap='round'><line x1='18' y1='6' x2='6' y2='18'/><line x1='6' y1='6' x2='18' y2='18'/></svg>"
 
 static var _theme: Theme
@@ -20,10 +21,9 @@ static func apply(dialog: AcceptDialog, danger := false) -> void:
 	dialog.transparent_bg = true
 	dialog.get_ok_button().focus_mode = Control.FOCUS_ALL
 	if danger:
-		for state in ["normal", "hover", "pressed"]:
-			var style := _button(state)
-			style.bg_color = DANGER.lightened(0.12) if state != "normal" else DANGER
-			dialog.get_ok_button().add_theme_stylebox_override(state, style)
+		dialog.get_ok_button().add_theme_stylebox_override("normal", LauncherStyle.forged_style("danger", 16.0, 7.0))
+		dialog.get_ok_button().add_theme_stylebox_override("hover", LauncherStyle.forged_style("danger_hover", 16.0, 7.0))
+		dialog.get_ok_button().add_theme_stylebox_override("pressed", LauncherStyle.forged_style("danger_hover", 16.0, 7.0))
 
 
 static func theme() -> Theme:
@@ -33,39 +33,28 @@ static func theme() -> Theme:
 	_theme = Theme.new()
 	_theme.default_font_size = 17
 	# Marco de la ventana incrustada: el margen superior deja sitio a la barra de titulo.
-	var border := StyleBoxFlat.new()
-	border.bg_color = BACKGROUND
-	border.border_color = GOLD.darkened(0.15)
-	border.set_border_width_all(2)
-	border.set_corner_radius_all(14)
-	border.shadow_color = Color(0, 0, 0, 0.6)
-	border.shadow_size = 18
-	border.shadow_offset = Vector2(0, 6)
+	var border: LauncherStyle.ForgedStyleBox = LauncherStyle.forged_style("panel", 0.0, 0.0).duplicate()
 	border.expand_margin_left = 14
 	border.expand_margin_right = 14
 	border.expand_margin_bottom = 14
 	border.expand_margin_top = TITLE_HEIGHT + 6
-	border.anti_aliasing = true
 	_theme.set_stylebox("embedded_border", "Window", border)
 	_theme.set_stylebox("embedded_unfocused_border", "Window", border)
 	_theme.set_constant("title_height", "Window", TITLE_HEIGHT)
-	_theme.set_color("title_color", "Window", GOLD)
-	_theme.set_font_size("title_font_size", "Window", 21)
-	_theme.set_constant("title_outline_size", "Window", 6)
-	_theme.set_color("title_outline_modulate", "Window", OUTLINE)
-	_theme.set_icon("close", "Window", _close_icon(GOLD))
-	_theme.set_icon("close_pressed", "Window", _close_icon(GOLD_LIGHT))
-	_theme.set_constant("close_h_offset", "Window", 22)
-	_theme.set_constant("close_v_offset", "Window", 32)
-	# Contenido: filete dorado tenue, como el marco interior del panel de ajustes.
+	_theme.set_font("title_font", "Window", LauncherStyle.title_font())
+	_theme.set_color("title_color", "Window", Color(0.98, 0.83, 0.36))
+	_theme.set_font_size("title_font_size", "Window", LauncherStyle.MODAL_TITLE_SIZE)
+	_theme.set_constant("title_outline_size", "Window", 0)
+	_theme.set_icon("close", "Window", LauncherStyle.close_medallion_texture(false))
+	_theme.set_icon("close_pressed", "Window", LauncherStyle.close_medallion_texture(true))
+	_theme.set_constant("close_h_offset", "Window", 34)
+	_theme.set_constant("close_v_offset", "Window", 40)
+	# Contenido interior transparente con margen limpio (el marco exterior ya trae su filete dorado).
 	var panel := StyleBoxFlat.new()
-	panel.bg_color = BACKGROUND
-	panel.border_color = Color(GOLD, 0.22)
-	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(9)
+	panel.bg_color = Color(0.055, 0.036, 0.105, 0.0)
+	panel.draw_center = false
 	panel.set_content_margin_all(18)
-	panel.content_margin_bottom = 14
-	panel.anti_aliasing = true
+	panel.content_margin_bottom = 16
 	_theme.set_stylebox("panel", "AcceptDialog", panel)
 	_theme.set_constant("buttons_separation", "AcceptDialog", 16)
 	_theme.set_constant("buttons_min_width", "AcceptDialog", 128)
@@ -75,29 +64,15 @@ static func theme() -> Theme:
 	_theme.set_constant("outline_size", "Label", 3)
 	_theme.set_constant("line_spacing", "Label", 4)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		_theme.set_stylebox(state, "Button", _button(state))
-	_theme.set_color("font_color", "Button", GOLD_LIGHT)
+		_theme.set_stylebox(state, "Button", LauncherStyle.forged_style(state, 16.0, 7.0))
+	_theme.set_font("font", "Button", LauncherStyle.bold_ui_font())
+	_theme.set_color("font_color", "Button", Color(0.98, 0.96, 0.91))
 	_theme.set_color("font_hover_color", "Button", Color.WHITE)
 	_theme.set_color("font_pressed_color", "Button", Color.WHITE)
 	_theme.set_color("font_focus_color", "Button", Color.WHITE)
-	_theme.set_color("font_disabled_color", "Button", Color(GOLD_LIGHT, 0.35))
-	_theme.set_font_size("font_size", "Button", 16)
+	_theme.set_color("font_disabled_color", "Button", Color(GOLD_LIGHT, 0.38))
+	_theme.set_font_size("font_size", "Button", 15)
 	return _theme
-
-
-static func _button(state: String) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.11, 0.075, 0.12, 0.96) if state in ["hover", "pressed"] else Color(0.035, 0.025, 0.03)
-	style.border_color = Color(GOLD, 0.25) if state == "disabled" else (Color(GOLD, 0.35) if state == "normal" else GOLD)
-	style.draw_center = state != "focus"
-	style.set_border_width_all(2 if state == "focus" else 1)
-	style.set_corner_radius_all(7)
-	style.anti_aliasing = true
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 7
-	style.content_margin_bottom = 7
-	return style
 
 
 static func _close_icon(color: Color) -> ImageTexture:

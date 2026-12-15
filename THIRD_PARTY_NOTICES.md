@@ -60,3 +60,20 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Cinzel Decorative font
+
+`game/assets/fonts/CinzelDecorative-Bold.ttf` is Cinzel Decorative by Natanael Gama (Ndiscovered),
+licensed under the SIL Open Font License 1.1 (OFL-1.1).
+Upstream: https://github.com/NDISCOVER/Cinzel
+
+## Game-icons.net Egyptian icons
+
+The 7 SVG icons under `game/assets/icons/egypt/` used in the launcher background pattern are from
+[game-icons.net](https://game-icons.net/) and licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0):
+
+- `ankh.svg`, `gold-scarab.svg` by Lorc (https://lorcblog.blogspot.com/)
+- `anubis.svg`, `djed-pillar.svg`, `eye-of-horus.svg`, `great-pyramid.svg`, `horus.svg` by Delapouite (https://delapouite.com/)
+
+License: https://creativecommons.org/licenses/by/3.0/
+Modifications: background square removed and foreground set to solid white for runtime tinting.

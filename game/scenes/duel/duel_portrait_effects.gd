@@ -260,7 +260,11 @@ static func _joey(d: Dictionary, duel: Duel) -> Dictionary:
 				if not choices.has(card): return {}
 				return _jo_reaction(d, choices[card][0], choices[card][1])
 			var type := duel.cards.type_of(index)
-			if type == 21: return _jo_reaction(d, 4, 0x52 + (visual_rand(duel) & 1))
+			if type == 21:
+				# Jo408030 paso 2 -> 403bf0. 416bc0 dibuja 32 ticks (8..256).
+				# Waboku, semilla 7: retrato en [568,600), luego la mesa.
+				d["portrait_ticks"] = 32
+				return _jo_reaction(d, 4, 0x52 + (visual_rand(duel) & 1))
 			if type == 22: return _jo_reaction(d, 4, 0x57)
 		"reaction_lp": # Jo403900, tabla5da3c0=[10,10,6,6,12,12].
 			var delta := int(d.get("delta", 0))
@@ -328,11 +332,13 @@ static func _kaiba(d: Dictionary, duel: Duel) -> Dictionary:
 			elif card == 0x3c0: return _portrait(d, "reaction12", "ka68")
 			elif card == 0x4c4: return _ka_voice(d, 0x62) # Soul Exchange.
 			elif card not in [0x290, 0x3ca]:
-				# 401e40: las cartas con voz propia hablan sea cual sea su tipo (Ancient Lamp 0x4db, un
-				# monstruo, dice Ka64); solo la voz por defecto exige tipo 21 (cotejo por valores).
-				var voices := {0x150: "ka23", 0x294: "ka17", 0x3ab: "ka27", 0x3ea: "ka26", 0x3f0: "ka25", 0x403: "ka24", 0x4db: "ka64"}
-				if voices.has(card): return _portrait(d, "reaction09", voices[card])
-				if type == 21: return _portrait(d, "reaction09", "ka21")
+				# 401e40 consulta el tipo también después de elegir una voz propia.
+				# Solo las trampas crean 40f3e0. El resto usa 401ba0 sin retrato.
+				if type == 21:
+					var voices := {0x294: "ka17", 0x3ab: "ka27", 0x3ea: "ka26"}
+					return _portrait(d, "reaction09", voices.get(card, "ka21"))
+				var clips := {0x150: 0x37, 0x3f0: 0x39, 0x403: 0x38, 0x4db: 0x60}
+				if clips.has(card): return _ka_voice(d, clips[card])
 		"reaction_card": # 402600 -> tabla 59d4ac -> 401c80. Humano no retrato.
 			if p == 0 or card == 0x3c0: return {}
 			var voice_id: int = {0x290: 0x61, 0x3ca: 0x63}.get(card, 0)
