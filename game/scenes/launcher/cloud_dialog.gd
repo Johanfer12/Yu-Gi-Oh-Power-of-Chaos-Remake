@@ -2,14 +2,25 @@ extends AcceptDialog
 ## Ventana de Google Drive del selector: vincular, sincronizar, desconectar y elegir partida
 ## cuando este dispositivo y Drive cambiaron por separado.
 
+const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
 var _buttons: Array[Button] = []
 var _copied_code := ""
+var _body := VBoxContainer.new()
+var _message := Label.new()
 
 
 func _ready() -> void:
-	title = "Google Drive"
-	min_size = Vector2i(470, 0)
-	dialog_autowrap = true
+	title = "GOOGLE DRIVE"
+	min_size = Vector2i(490, 0)
+	max_size = Vector2i(560, 480)
+	wrap_controls = true
+	_body.add_theme_constant_override("separation", 12)
+	_body.add_child(LauncherStyle.make_rule(10.0))
+	_message.custom_minimum_size = Vector2(440, 0)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_body.add_child(_message)
+	add_child(_body)
 	CloudSync.changed.connect(_refresh)
 	custom_action.connect(_action)
 	about_to_popup.connect(_refresh)
@@ -96,7 +107,8 @@ func _refresh() -> void:
 					_add("Desconectar" if spanish else "Disconnect", "unlink")
 		if CloudSync.state == "off" and CloudSync.detail != "":
 			lines.append(detail)
-	dialog_text = "\n".join(lines)
+	_message.text = "\n".join(lines)
+	size = Vector2i(490, 0)
 	reset_size()
 
 

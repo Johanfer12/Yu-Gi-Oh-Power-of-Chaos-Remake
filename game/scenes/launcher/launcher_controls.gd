@@ -147,7 +147,7 @@ func _settings_center() -> Vector2:
 
 
 func _panel_rect() -> Rect2:
-	var panel_size := Vector2(540, 508) if _mobile_controls() else PANEL_SIZE
+	var panel_size := Vector2(540, 516) if _mobile_controls() else PANEL_SIZE
 	return Rect2((_screen() - panel_size) / 2.0, panel_size)
 
 
@@ -594,10 +594,11 @@ func _draw_panel() -> void:
 		for mode in ["hold", "menu"]:
 			var box := _mode_rect(mode)
 			var selected: bool = pointer_mode == mode
-			draw_style_box(LauncherStyle.forged_style("control_hot" if selected else "control"), box)
+			draw_style_box(LauncherStyle.forged_style("accent" if selected else "control"), box)
 			var label := ("Mantener" if spanish else "Hold") if mode == "hold" else ("Menú" if spanish else "Menu")
-			var width := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-			_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 15, GOLD_LIGHT if selected else GOLD)
+			var lbl_font := _bold_font if (selected and _bold_font != null) else _font
+			var width := lbl_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 15, Color.WHITE if selected else Color(GOLD_LIGHT, 0.72), selected)
 	var reset_box := _save_rect("reset")
 	var reset_hot := _hover == "reset" or (_keyboard_focus and _focused_row == _reset_row() and _save_choice == "reset")
 	_label_mid("Partida" if spanish else "Save data", Vector2(r.position.x + 36, reset_box.get_center().y), 16, Color(0.96, 0.93, 0.85), true)

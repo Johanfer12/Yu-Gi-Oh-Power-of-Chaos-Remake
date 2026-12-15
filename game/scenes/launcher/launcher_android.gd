@@ -38,8 +38,14 @@ var _logos: Array[Sprite2D] = []
 var _fit: Array[float] = []              # escala que encaja cada logo en SLOT
 var _emphasis: Array[float] = []         # 0..1, animado hacia 1 en el seleccionado
 var _halo: Sprite2D
+const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
 var _time := 0.0
 var _font := ThemeDB.fallback_font
+var _title_font: Font
+var _title_label := Label.new()
+var _title_mat: ShaderMaterial
+var _egypt_pattern: ImageTexture
+var _egypt_scale := 0
 var _screen := DESIGN                    # pantalla visible
 const Tips = preload("res://scenes/launcher/tooltip_texts.gd")
 var _language := OptionButton.new()
@@ -60,6 +66,22 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	_title_font = LauncherStyle.title_font()
+	_refresh_pattern()
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_label.add_theme_font_override("font", _title_font)
+	_title_label.add_theme_color_override("font_color", Color.WHITE)
+	_title_label.add_theme_constant_override("outline_size", 0)
+	_title_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
+	_title_label.add_theme_constant_override("shadow_offset_x", 0)
+	_title_label.add_theme_constant_override("shadow_offset_y", 3)
+	_title_label.add_theme_constant_override("shadow_outline_size", 3)
+	_title_mat = LauncherStyle.gold_text_material(_title_font, TITLE_SIZE)
+	_title_label.material = _title_mat
+	add_child(_title_label)
 	_halo = Sprite2D.new()
 	_halo.texture = _halo_texture()
 	add_child(_halo)
@@ -99,7 +121,13 @@ func _ready() -> void:
 	_language.item_selected.connect(func(index: int) -> void:
 		Assets.remember_language(SUPPORTED_LANGUAGES[index])
 		_language_updated())
-	_language.add_theme_font_size_override("font_size", 16)
+	_language.add_theme_font_override("font", LauncherStyle.bold_ui_font())
+	_language.add_theme_font_size_override("font_size", 15)
+	_language.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+	_language.add_theme_color_override("font_hover_color", Color.WHITE)
+	_language.add_theme_color_override("font_pressed_color", Color.WHITE)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_language.add_theme_stylebox_override(state, LauncherStyle.forged_style(state, 14.0, 7.0))
 	add_child(_language)
 	_continue_duel.sync_required.connect(_controls.open_cloud_dialog)
 	add_child(_continue_duel)
@@ -132,8 +160,16 @@ func _refresh_resources() -> void:
 	_resources.text = _resource_import.text("resources")
 
 
+func _refresh_pattern() -> void:
+	var s := LauncherStyle.egypt_pattern_scale(LauncherStyle.ui_scale())
+	if s != _egypt_scale or _egypt_pattern == null:
+		_egypt_scale = s
+		_egypt_pattern = LauncherStyle.egypt_pattern_for_scale(s)
+
+
 ## Recoloca los logos al cambiar el tamano visible (ventana redimensionada o maximizada).
 func _layout() -> void:
+	_refresh_pattern()
 	_screen = get_viewport_rect().size
 	_origin = ((_screen - DESIGN) / 2.0).floor()
 	var x := _screen.x / 2.0 - (SLOT.x + SLOT_GAP)
@@ -247,6 +283,13 @@ func _apply() -> void:
 func _draw() -> void:
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(_screen.x, 0), _screen, Vector2(0, _screen.y)]),
 			PackedColorArray([BG_TOP, BG_TOP, BG_BOTTOM, BG_BOTTOM]))
+	if _egypt_pattern != null:
+		var tile := float(LauncherStyle.PATTERN_TILE)
+		var shift := fmod(_time * 14.0, tile)
+		var sc := float(maxi(_egypt_scale, 1))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0 / sc, 1.0 / sc))
+		draw_texture_rect(_egypt_pattern, Rect2(Vector2(-shift, -shift) * sc, (_screen + Vector2(tile, tile)) * sc), true, Color(0.98, 0.84, 0.46, 0.12))
+		draw_set_transform(Vector2.ZERO)
 	_draw_title()
 	if _sync_locked():
 		_draw_sync_banner()
@@ -283,29 +326,26 @@ func _draw_sync_banner() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, GOLD_LIGHT)
 
 
-## Titulo dorado con contorno, sombra, brillo que recorre las letras y filete decorativo.
+## Titulo dorado con degradado metálico vertical, destello suave y filete decorativo.
 func _draw_title() -> void:
+	var font := _title_font if _title_font != null else _font
 	var title := Assets.port_label(0)
-	var width := _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE).x
-	var x := (_screen.x - width) / 2.0
+	var natural_width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE).x
+	var title_size := mini(TITLE_SIZE, int(700.0 * TITLE_SIZE / maxf(natural_width, 1.0)))
+	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 	var title_y := _origin.y + TITLE_Y
-	var base := Vector2(x, title_y)
-	draw_string_outline(_font, base + Vector2(4, 5), title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE,
-			10, Color(0, 0, 0, 0.6))
-	draw_string_outline(_font, base, title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE, 10, OUTLINE)
-	draw_string_outline(_font, base, title, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE, 4, GOLD.darkened(0.3))
-	# Letra a letra para que el destello avance de izquierda a derecha.
-	var shine := fmod(_time * 0.6, 1.6) - 0.3
-	var cx := x
-	for ch in title:
-		var w := _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE).x
-		var t := (cx + w / 2.0 - x) / width
-		var glow := clampf(1.0 - absf(t - shine) * 5.0, 0.0, 1.0)
-		draw_string(_font, Vector2(cx, title_y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE,
-				GOLD.lerp(GOLD_LIGHT, glow))
-		cx += w
+	var ascent := font.get_ascent(title_size)
+	var line_h := font.get_height(title_size)
+	_title_label.text = title
+	_title_label.add_theme_font_size_override("font_size", title_size)
+	_title_label.position = Vector2((_screen.x - width) / 2.0 - 20.0, title_y - ascent)
+	_title_label.size = Vector2(width + 40.0, line_h + 10.0)
+	if _title_mat != null:
+		LauncherStyle.update_gold_text_material(_title_mat, font, title_size)
+		var shine := (fmod(_time * 0.45, 2.2) - 0.3) * (width + 40.0)
+		_title_mat.set_shader_parameter("shine_pos", shine)
 	# Filete: dos lineas que se desvanecen hacia fuera y un rombo en el centro.
-	var y := title_y + 24.0
+	var y := title_y + 22.0
 	var half := width / 2.0 + 60.0
 	var mid := _screen.x / 2.0
 	for dir in [-1.0, 1.0]:

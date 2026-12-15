@@ -4,6 +4,11 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.3
+
+- **Android launcher visual parity.** Brought the scrolling Egyptian background pattern (using exact power-of-two tiles for GPU compatibility), Cinzel Decorative metallic gold headings, and forged-gold language selector to the Android launcher and `.pck` setup screen.
+- **Polished Android & Drive dialogs.** Reorganized Android **Import more resources** into a balanced 2x3 grid with clear spacing above **Close**, highlighted the active **Touch controls** mode in **Settings**, and unified the **Google Drive** dialog with the golden divider and compact layout.
+
 ## v0.1.0-beta.2
 
 - **Custom asset & HD texture packs (.zip).** Open **Import more resources -> Asset packs** on Windows or Android to import `.zip` packs with HD card artwork, custom sleeves, playmats, UI graphics or voices. Packs apply non-destructively over your imported games with enable/disable toggles, priority ordering, and a built-in guide link (`docs/CUSTOM_PACKS.md`).

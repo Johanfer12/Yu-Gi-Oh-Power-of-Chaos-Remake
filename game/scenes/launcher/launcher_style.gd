@@ -17,8 +17,8 @@ const EGYPT_ICONS := [
 	"res://assets/icons/egypt/djed-pillar.svg",
 ]
 
-const PATTERN_CELL := 86
-const PATTERN_TILE := PATTERN_CELL * 7 # 602x602 lógicos
+const PATTERN_GRID := 6
+const PATTERN_TILE := 512 # potencia de dos exacta (512/1024/2048) para GL_REPEAT en cualquier GPU Android
 const GOLD_TEXT_SHADER := preload("res://scenes/launcher/gold_text.gdshader")
 
 static var _title_font: Font
@@ -216,36 +216,45 @@ static func title_font() -> Font:
 	return _title_font
 
 
-## Patrón egipcio adaptado a la densidad actual del viewport (hasta 3x, con mipmaps).
+## Patrón egipcio potencia de dos exacta (512/1024/2048) con mipmaps para PC y cualquier GPU Android.
 static func egypt_pattern_for_scale(scale_factor: int) -> ImageTexture:
-	var s := clampi(scale_factor, 1, 3)
-	if _pattern_cache.has(s):
-		return _pattern_cache[s]
+	var pot_scale := 1 if scale_factor <= 1 else (2 if scale_factor <= 2 else 4)
+	if OS.has_feature("mobile") and pot_scale > 2:
+		pot_scale = 2
+	if _pattern_cache.has(pot_scale):
+		return _pattern_cache[pot_scale]
 	var icons: Array[Image] = []
-	var icon_px := 58 * s
+	var icon_px := 58 * pot_scale
 	for path: String in EGYPT_ICONS:
 		var img := _load_svg_image(path, icon_px)
 		if img != null and not img.is_empty():
 			icons.append(img)
 	if icons.is_empty():
 		return null
-	var tile_px := PATTERN_TILE * s
-	var cell_px := PATTERN_CELL * s
+	var tile_px := PATTERN_TILE * pot_scale
+	var cell_px := float(tile_px) / float(PATTERN_GRID)
 	var tile := Image.create_empty(tile_px, tile_px, false, Image.FORMAT_RGBA8)
 	var count := icons.size()
-	for row in 7:
-		var shift_x := (cell_px / 2) if (row % 2 == 1) else 0
-		for col in 7:
+	for row in PATTERN_GRID:
+		var shift_x := (cell_px * 0.5) if (row % 2 == 1) else 0.0
+		for col in PATTERN_GRID:
 			var icon: Image = icons[(col + row * 2) % count]
-			var cx := (col * cell_px + shift_x + cell_px / 2) % tile_px
-			var cy := row * cell_px + cell_px / 2
+			var cx := int(roundf(fposmod(float(col) * cell_px + shift_x + cell_px * 0.5, float(tile_px))))
+			var cy := int(roundf(float(row) * cell_px + cell_px * 0.5))
 			var ox := cx - icon_px / 2
 			var oy := cy - icon_px / 2
 			_blit_wrapped(tile, icon, ox, oy)
 	tile.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(tile)
-	_pattern_cache[s] = tex
+	_pattern_cache[pot_scale] = tex
 	return tex
+
+
+static func egypt_pattern_scale(scale_factor: int) -> int:
+	var pot_scale := 1 if scale_factor <= 1 else (2 if scale_factor <= 2 else 4)
+	if OS.has_feature("mobile") and pot_scale > 2:
+		pot_scale = 2
+	return pot_scale
 
 
 static func _load_svg_image(path: String, target_px: int) -> Image:

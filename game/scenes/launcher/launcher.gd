@@ -201,7 +201,7 @@ func _heading() -> String:
 
 
 func _refresh_pattern() -> void:
-	var s := mini(LauncherStyle.ui_scale(), 3)
+	var s := LauncherStyle.egypt_pattern_scale(LauncherStyle.ui_scale())
 	if s != _egypt_scale or _egypt_pattern == null:
 		_egypt_scale = s
 		_egypt_pattern = LauncherStyle.egypt_pattern_for_scale(s)

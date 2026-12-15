@@ -140,34 +140,42 @@ func _ready() -> void:
 	menu.add_theme_color_override("font_color", DialogTheme.GOLD_LIGHT)
 	menu.add_theme_color_override("font_hover_color", Color.WHITE)
 	menu.add_theme_constant_override("v_separation", 8)
+	_game_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_game_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_game_hint.add_theme_font_size_override("font_size", 13)
-	_game_hint.add_theme_color_override("font_color", Color(DialogTheme.GOLD_LIGHT, 0.76))
+	_game_hint.add_theme_color_override("font_color", Color(DialogTheme.GOLD_LIGHT, 0.78))
 	_game.item_selected.connect(func(_index: int) -> void: _update_voice())
 	var actions := GridContainer.new()
 	actions.columns = 2
 	actions.add_theme_constant_override("h_separation", 14)
 	actions.add_theme_constant_override("v_separation", 10)
-	if Paths.android_platform():
-		_buttons["save"] = _make_action("save")
-		_box.add_child(_buttons["save"])
 	_box.add_child(actions)
-	for kind: String in ["voice", "ydc", "ydr", "save", "background", "default_background"]:
-		if _buttons.has(kind): continue
-		var button := _make_action(kind)
-		actions.add_child(button)
-		_buttons[kind] = button
-	var packs_row := HBoxContainer.new()
-	packs_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var packs_button := _make_action("packs")
-	packs_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	packs_button.custom_minimum_size = Vector2(310, 58)
-	packs_button.add_theme_stylebox_override("normal", LauncherStyle.forged_style("accent", 14.0, 6.0))
-	packs_row.add_child(packs_button)
-	_box.add_child(packs_row)
-	_buttons["packs"] = packs_button
-	_voice = _buttons["voice"]
-	_voice.visible = not Paths.android_platform()
+	if Paths.android_platform():
+		# En Android no hay botón de voces: los 6 botones forman una cuadrícula limpia 2x3.
+		_voice = _make_action("voice")
+		_voice.visible = false
+		_buttons["voice"] = _voice
+		for kind: String in ["save", "packs", "ydc", "ydr", "background", "default_background"]:
+			var button := _make_action(kind)
+			if kind == "packs":
+				button.add_theme_stylebox_override("normal", LauncherStyle.forged_style("accent", 14.0, 6.0))
+			actions.add_child(button)
+			_buttons[kind] = button
+	else:
+		for kind: String in ["voice", "ydc", "ydr", "save", "background", "default_background"]:
+			var button := _make_action(kind)
+			actions.add_child(button)
+			_buttons[kind] = button
+		var packs_row := HBoxContainer.new()
+		packs_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		var packs_button := _make_action("packs")
+		packs_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		packs_button.custom_minimum_size = Vector2(310, 58)
+		packs_button.add_theme_stylebox_override("normal", LauncherStyle.forged_style("accent", 14.0, 6.0))
+		packs_row.add_child(packs_button)
+		_box.add_child(packs_row)
+		_buttons["packs"] = packs_button
+		_voice = _buttons["voice"]
 	_voice.pressed.connect(_choose_voice)
 	for kind in ["ydc", "ydr", "save", "background"]:
 		_buttons[kind].pressed.connect(_choose.bind(kind))
@@ -177,20 +185,27 @@ func _ready() -> void:
 	packs_dialog.canceled.connect(_return_to_review)
 	if Paths.android_platform():
 		_game.hide()
+		var spacer := Control.new()
+		spacer.custom_minimum_size.y = 2
+		_box.add_child(spacer)
 		_box.add_child(_game_hint)
 		var choices := HBoxContainer.new()
-		choices.add_theme_constant_override("separation", 8)
+		choices.add_theme_constant_override("separation", 10)
 		_box.add_child(choices)
 		var group := ButtonGroup.new()
 		for index in Game.GAMES.size() + 1:
 			var choice := Button.new()
 			choice.toggle_mode = true
 			choice.button_group = group
-			choice.custom_minimum_size.y = 40
+			choice.custom_minimum_size.y = 38
 			choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			choice.add_theme_stylebox_override("pressed", LauncherStyle.forged_style("accent", 10.0, 6.0))
 			choice.pressed.connect(_game.select.bind(index))
 			choices.add_child(choice)
 			_replay_choices.append(choice)
+		var bottom_gap := Control.new()
+		bottom_gap.custom_minimum_size.y = 6
+		_box.add_child(bottom_gap)
 	_box.add_child(_status)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 14)
