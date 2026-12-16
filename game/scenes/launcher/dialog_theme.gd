@@ -20,10 +20,43 @@ static func apply(dialog: AcceptDialog, danger := false) -> void:
 	# Sin fondo propio: las esquinas redondeadas del contenido dejan ver el marco, no negro.
 	dialog.transparent_bg = true
 	dialog.get_ok_button().focus_mode = Control.FOCUS_ALL
+	if Paths.android_platform() and not dialog.has_meta("_touch_wired"):
+		dialog.set_meta("_touch_wired", true)
+		dialog.window_input.connect(_touch_window.bind(dialog))
 	if danger:
 		dialog.get_ok_button().add_theme_stylebox_override("normal", LauncherStyle.forged_style("danger", 16.0, 7.0))
 		dialog.get_ok_button().add_theme_stylebox_override("hover", LauncherStyle.forged_style("danger_hover", 16.0, 7.0))
 		dialog.get_ok_button().add_theme_stylebox_override("pressed", LauncherStyle.forged_style("danger_hover", 16.0, 7.0))
+
+
+static func _touch_window(event: InputEvent, window: Window) -> void:
+	# Las ventanas incrustadas reciben el toque directamente, fuera del adaptador móvil.
+	if not event is InputEventScreenTouch or event.index != 0:
+		return
+	# En la barra de título, Godot solo entrega pressed=true a window_input (no el release):
+	# cerramos directamente si el toque cae sobre el medallón superior derecho de cerrar.
+	if event.pressed and not window.borderless:
+		var close_rect := Rect2(window.size.x - 44.0, -TITLE_HEIGHT, 52.0, TITLE_HEIGHT)
+		if close_rect.has_point(event.position):
+			window.notification(Window.NOTIFICATION_WM_CLOSE_REQUEST)
+			return
+	var tree := window.get_tree()
+	if tree == null:
+		return
+	var root := tree.root
+	var point: Vector2 = root.get_screen_transform().affine_inverse() * (window.get_screen_transform() * event.position)
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	root.push_input.call_deferred(motion, true)
+	var click := InputEventMouseButton.new()
+	click.position = point
+	click.global_position = point
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.button_mask = MOUSE_BUTTON_MASK_LEFT if event.pressed else 0
+	click.pressed = event.pressed
+	click.canceled = event.canceled
+	root.push_input.call_deferred(click, true)
 
 
 static func theme() -> Theme:

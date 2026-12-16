@@ -222,8 +222,14 @@ func _save_checkpoint(retry_failed := false) -> void:
 	if not _waiting_for_player() or not _duel.list_open.is_empty() or not _duel.dialog_open.is_empty() \
 			or not _duel.ui_pending.is_empty() or _duel.animation_request_pending() \
 			or not _visual.active.is_empty() or not _visual.pending.is_empty() \
-			or _visual.card_objects_busy(true):
+			or _visual.card_objects_busy(true) or _visual._chains_busy() \
+			or _visual._markers_busy() or _visual._battle["state"] != 0:
 		return
+	if _duel is JoeyPresentationAdapter:
+		var jm := (_duel as JoeyPresentationAdapter).engine.m
+		if (jm.u16(0xa55c86) & 1) != 0 or (jm.u32(0xa55c88) & 1) != 0 \
+				or (jm.u32(0xa57810) & 2) != 0 or (jm.u16(0xa57804) & 4) != 0:
+			return
 	var lp := _shown_lp()
 	if 0 in lp:
 		return

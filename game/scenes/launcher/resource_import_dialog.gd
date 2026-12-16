@@ -64,8 +64,6 @@ var _pending := {}
 func _ready() -> void:
 	for window: Window in [review, picker, confirm, packs_dialog]:
 		add_child(window)
-		if window != picker and Paths.android_platform():
-			window.window_input.connect(_touch_window.bind(window))
 	var backdrop := CanvasLayer.new()
 	backdrop.layer = 80
 	add_child(backdrop)
@@ -221,25 +219,6 @@ func _ready() -> void:
 	confirm.canceled.connect(func() -> void:
 		_pending.clear()
 		_return_to_review())
-
-
-func _touch_window(event: InputEvent, window: Window) -> void:
-	# Embedded windows receive touch directly, outside the launcher's pointer adapter.
-	if not event is InputEventScreenTouch or event.index != 0: return
-	var root := get_tree().root
-	var point: Vector2 = root.get_screen_transform().affine_inverse() * (window.get_screen_transform() * event.position)
-	var motion := InputEventMouseMotion.new()
-	motion.position = point
-	motion.global_position = point
-	root.push_input.call_deferred(motion, true)
-	var click := InputEventMouseButton.new()
-	click.position = point
-	click.global_position = point
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.button_mask = MOUSE_BUTTON_MASK_LEFT if event.pressed else 0
-	click.pressed = event.pressed
-	click.canceled = event.canceled
-	root.push_input.call_deferred(click, true)
 
 
 func _make_action(kind: String) -> Button:

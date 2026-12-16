@@ -1370,6 +1370,12 @@ func _render_sacrifice(s: Dictionary) -> void:
 			e -= 0x10
 
 
+func _has_tick_work() -> bool:
+	return not active.is_empty() or not pending.is_empty() or not overlays.is_empty() \
+			or not _sacrifice.is_empty() or _battle["state"] != 0 or _shade_moving() \
+			or _chains_busy() or _demo_shade_closing != ""
+
+
 func advance(delta: float) -> void:
 	_visual_clock += NativeClock.ticks(maxf(delta, 0))
 	var elapsed := int(_visual_clock)
@@ -1378,7 +1384,7 @@ func advance(delta: float) -> void:
 	visual_tick += elapsed
 	var field_tick := visual_tick - elapsed
 	_clock += NativeClock.ticks(maxf(delta, 0))
-	while _clock >= 1 and (not active.is_empty() or not pending.is_empty() or not overlays.is_empty() or not _sacrifice.is_empty() or _battle["state"] != 0 or _shade_moving() or _chains_busy()):
+	while _clock >= 1 and _has_tick_work():
 		_clock -= 1
 		if field_tick < visual_tick:
 			field_tick += 1
@@ -1512,7 +1518,7 @@ func advance(delta: float) -> void:
 				enqueue({"kind": "music_by_lp"}, _duel_ref)
 			_clear()
 			_begin()
-	if active.is_empty() and pending.is_empty() and overlays.is_empty() and _sacrifice.is_empty() and _battle["state"] == 0 and not _shade_moving(): _clock = 0
+	if not _has_tick_work(): _clock = 0
 	# El terreno sigue animandose cuando la presentacion no tiene un objeto activo.
 	while field_tick < visual_tick:
 		field_tick += 1

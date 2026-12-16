@@ -4,6 +4,12 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.4
+
+- Fixed a freeze during multi-link chains (such as Magic Jammer) when running above 30 FPS (60/120/144 Hz) across Yugi, Kaiba, and Joey (#46).
+- Hardened duel presentation shade closing above 30 FPS and prevented mid-chain checkpoint saves.
+- Fixed the top-right close button in Android modal dialogs (including Google Drive).
+
 ## v0.1.0-beta.3
 
 - **Android launcher visual parity.** Brought the scrolling Egyptian background pattern (using exact power-of-two tiles for GPU compatibility), Cinzel Decorative metallic gold headings, and forged-gold language selector to the Android launcher and `.pck` setup screen.
