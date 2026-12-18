@@ -511,7 +511,7 @@ func _draw() -> void:
 	var c := Vector2i((center.x - from.x) * grow >> 8, (center.y - from.y) * grow >> 8) + from
 	var s := Vector2i((size.x * grow) >> 8, (size.y * grow) >> 8)
 	var shown: Rect2 = _blend.at("window", Rect2(c - s / 2, s))
-	_window_open = t == 0 and shown == Rect2(Vector2(_top_left()), Vector2(size))
+	_window_open = t == 0 and shown.size.is_equal_approx(Vector2(size))
 	if not _window_open:
 		if shown.size.x > 0 and shown.size.y > 0:
 			draw_texture_rect(_window_tex, shown, false)

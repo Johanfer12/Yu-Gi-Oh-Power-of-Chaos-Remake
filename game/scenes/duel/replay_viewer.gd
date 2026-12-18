@@ -74,7 +74,10 @@ var _detail_stats := Label.new()
 var _detail_icons: Node2D
 var _preview_card_id := -1
 var _preview_from_rival_hand := false
+const RIVAL_HAND_FLIP_TICKS := 8
 var _rival_hand_face_up := false
+var _rival_hand_flip := RIVAL_HAND_FLIP_TICKS
+var _rival_hand_flip_from := false
 var _preview_hover_point := Vector2(-9999, -9999)
 var _preview_hover_ticks := 0
 var _preview_left_card := false
@@ -180,13 +183,17 @@ func _advance_visual(delta: float) -> bool:
 	if _blocked_zones != null and native_advanced: _blocked_zones.refresh(_duel, _visual.visual_tick)
 	var table_changed: bool = _visual.table.revision != _table_revision
 	_table_revision = _visual.table.revision
+	if native_advanced and _rival_hand_flip < RIVAL_HAND_FLIP_TICKS:
+		_rival_hand_flip = mini(RIVAL_HAND_FLIP_TICKS, _rival_hand_flip + maxi(1, _visual.visual_tick - previous_tick))
+		table_changed = true
 	if game == "joey" and native_advanced and not table_changed:
 		for p in 2:
 			var pile: Dictionary = _visual.table.piles[p][DuelMem.LOC_BANISH]
 			if JoeyPile.excluded_flash(pile, previous_tick) != JoeyPile.excluded_flash(pile, _visual.visual_tick):
 				table_changed = true
 	var visibility_changed: bool = _visual.hand_face_up(1) != _rival_hand_face_up
-	if hands_changed or table_changed or visibility_changed or (native_advanced and (was_busy or had_overlays or not _hover_card.is_empty())):
+	if hands_changed or table_changed or visibility_changed or _rival_hand_flip < RIVAL_HAND_FLIP_TICKS \
+			or (native_advanced and (was_busy or had_overlays or not _hover_card.is_empty())):
 		_redraw()
 	_show_hands(_hand_clock)
 	if _field_visual != null: _field_visual.show_between(_visual.between())
@@ -197,9 +204,15 @@ func _advance_visual(delta: float) -> bool:
 ## Cartas de la mano entre dos ticks de su recolocacion.
 func _show_hands(fraction: float) -> void:
 	_hand_blend.fraction = fraction
+	var flip_scale := -1.0
+	if _rival_hand_flip < RIVAL_HAND_FLIP_TICKS and _visual != null and _visual.hidden_hand:
+		var flip_frac := clampf((float(_rival_hand_flip) + _visual.between()) / float(RIVAL_HAND_FLIP_TICKS), 0.0, 1.0)
+		flip_scale = maxf(absf(cos(flip_frac * PI)), 0.02)
 	for entry: Array in _hand_sprites:
 		if is_instance_valid(entry[1]):
 			entry[1].position = _hand_blend.at(entry[0], entry[2])
+			if flip_scale >= 0.0 and int(entry[0]) >= 256 and entry[1].has_meta("base_scale_x"):
+				entry[1].scale.x = float(entry[1].get_meta("base_scale_x")) * flip_scale
 
 
 ## Repeticiones y lecciones avanzan manos, presentacion y puntero por ticks enteros; entre
@@ -245,14 +258,12 @@ func _setup_phase_panel() -> void:
 ## 0x460b00 (desde el comando de fase 0x402840): mismo jugador -> fundido de la nueva fase;
 ## otro jugador -> volteo de todas las fichas.
 func _phase_panel_set(p: int, phase: int) -> void:
-	if phase == -1:
-		_ph_phase = -1
-		_ph_p = p
-		return
 	if _ph_p != p:
 		_ph_intro = 0
 	_ph_p = p
 	_ph_phase = phase
+	if phase == -1:
+		return
 	_ph_fade = 0
 
 
@@ -933,6 +944,12 @@ func _redraw() -> void:
 	var m := _duel.m
 	var table := _table()
 	var rival_face_up: bool = _visual == null or _visual.hand_face_up(1)
+	var rival_visibility_changed := _rival_hand_face_up != rival_face_up
+	if rival_visibility_changed:
+		_rival_hand_flip_from = _rival_hand_face_up
+		_rival_hand_face_up = rival_face_up
+		if _visual != null and _visual.hidden_hand:
+			_rival_hand_flip = 0
 	for p in 2:
 		# 410ca0: cada objeto en reposo; los que se mueven los dibuja la presentacion.
 		for z in 11:
@@ -980,13 +997,19 @@ func _redraw() -> void:
 		var known := p == 0 or rival_face_up
 		# El duelo normal reutiliza kind "demo", con la visibilidad decidida por su motor.
 		var face_up: bool = known and (p == 0 or kind != "demo" or (_visual != null and _visual.hidden_hand))
+		var flip_active: bool = p == 1 and _rival_hand_flip < RIVAL_HAND_FLIP_TICKS and (_visual != null and _visual.hidden_hand)
+		var flip_frac: float = clampf(float(_rival_hand_flip) / float(RIVAL_HAND_FLIP_TICKS), 0.0, 1.0) if flip_active else 1.0
+		var card_face_up: bool = (_rival_hand_flip_from if flip_frac < 0.5 else face_up) if flip_active else face_up
 		for i in hand_n:
 			var obj: Dictionary = table.hand[p][i]
 			if obj.has("moving"): continue
 			var hid := int(obj["card"])
 			var pos: Vector2 = _hand_positions.get(p * 256 + i, DuelGeometry.hand(p, i, hand_n))
-			var sprite := _card(hid, pos, HAND_SIZE, face_up, false, p == 1)
+			var sprite := _card(hid, pos, HAND_SIZE, card_face_up, false, p == 1)
 			if sprite != null:
+				if flip_active:
+					sprite.set_meta("base_scale_x", sprite.scale.x)
+					sprite.scale.x *= maxf(absf(cos(flip_frac * PI)), 0.02)
 				sprite.position = _hand_blend.at(p * 256 + i, pos)
 				_hand_sprites.append([p * 256 + i, sprite, pos])
 				# Joey rodea la carta levantada con card_waku#l (108x153, 4 px por lado): visible
@@ -1001,8 +1024,7 @@ func _redraw() -> void:
 						_board.add_child(frame)
 						_hand_sprites.append([p * 256 + i, frame, pos])
 			_register_card(pos, HAND_SIZE, p, DuelMem.LOC_HAND, i, hid, known)
-	if _rival_hand_face_up != rival_face_up:
-		_rival_hand_face_up = rival_face_up
+	if rival_visibility_changed:
 		if not rival_face_up and _preview_from_rival_hand: _set_preview(-1)
 		var hover := _hit_card(_pointer_pos)
 		if _is_rival_hand_card(hover):

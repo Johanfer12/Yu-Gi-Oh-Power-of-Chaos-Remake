@@ -4,6 +4,10 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.6
+
+- **Gamepad layout, touch special summons, and duel visual polish.** Updated controller buttons to an Xbox-style layout (A to confirm, B/Start for back, X to switch card action, Y for right-click/phase menu) with Android D-pad deduplication (issue #47). Fixed touch Special Summons with multiple card actions (e.g. The Fiend Megacyber), added smooth flip animation when revealing/hiding the opponent's hand, fixed graveyard window flicker while dragging, and restored Joey's phase banner turn-change rotation (issue #50).
+
 ## v0.1.0-beta.5
 
 - **Android sensor landscape orientation.** Switch the Android export from fixed Landscape to Sensor Landscape so the screen rotates automatically in Reverse Landscape (e.g. with left-side USB-C controllers) without third-party rotation apps (issue #47).

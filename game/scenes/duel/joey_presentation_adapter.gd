@@ -540,7 +540,7 @@ func synchronize_view() -> void:
 		m.set_u8(0xa1340c, 2 if engine.board_pick_polled else 0)
 		m.set_u8(0xa1340d, engine.m.u8(0xa57809))
 		m.set_u8(0xa1340f, engine.m.u8(0xa5780b) ^ local_native_player)
-		for action_i in 12:
+		for action_i in 13:
 			m.set_u8(0x59df1c + action_i * 4, engine.m.u8(0x5dd980 + action_i * 4))
 	m.set_u8(0xa16180, engine.m.u8(0xa577fd))
 	m.set_u16(DuelMem.QUEUE_COUNT, engine.m.u16(JoeyMem.QUEUE_COUNT))
