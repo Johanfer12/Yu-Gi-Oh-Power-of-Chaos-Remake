@@ -114,9 +114,9 @@ def run(command, log, cwd=None, bootstrap=False):
 
 
 def android_project(text):
-    """Project settings that only the Android export needs (ETC2/ASTC import, landscape)."""
+    """Project settings that only the Android export needs (ETC2/ASTC import, sensor landscape)."""
     additions = {"rendering": "textures/vram_compression/import_etc2_astc=true",
-                 "display": "window/handheld/orientation=0"}
+                 "display": "window/handheld/orientation=4"}
     lines = text.splitlines()
     for section, setting in additions.items():
         if setting in lines:

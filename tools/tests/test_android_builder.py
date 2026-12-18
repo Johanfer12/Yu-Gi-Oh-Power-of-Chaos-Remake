@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from android.build_apk import preset_for_abi, verify_apk_abi
+from android.build_apk import android_project, preset_for_abi, verify_apk_abi
 from pocx.android_builder import configuration, create_apk, preflight
 
 
@@ -37,6 +37,14 @@ class AndroidArchitectureTests(unittest.TestCase):
                 archive.writestr("lib/x86/libunexpected.so", b"fixture")
                 with self.assertRaisesRegex(ValueError, directory):
                     verify_apk_abi(archive, abi)
+
+    def test_android_project_enables_sensor_landscape_without_changing_pc(self):
+        source = (Path(__file__).resolve().parents[2] / "game/project.godot").read_text(encoding="utf8")
+        self.assertNotIn("window/handheld/orientation", source)
+        staged = android_project(source)
+        self.assertIn("window/handheld/orientation=4", staged.splitlines())
+        self.assertIn("textures/vram_compression/import_etc2_astc=true", staged.splitlines())
+        self.assertEqual(android_project(staged), staged)
 
 
 class AndroidBuilderTests(unittest.TestCase):

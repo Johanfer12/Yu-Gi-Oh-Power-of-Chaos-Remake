@@ -18,6 +18,8 @@ func _run() -> void:
 	var import_pack: String = paths.cmdline_value("boot-import-pack")
 	var cache_check: bool = paths.cmdline_value("boot-cache-check") == "true"
 	check(not paths.cmdline_value("storage").is_empty(), "Engine-only smoke requires isolated --storage")
+	check(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == DisplayServer.SCREEN_SENSOR_LANDSCAPE,
+		"Android build uses sensor landscape orientation")
 	check(not FileAccess.file_exists("res://bundled_data.pck"), "engine-only project has no bundled original resources")
 	if not cache_check:
 		check(not FileAccess.file_exists("res://data/inventory.json"), "engine-only project has no mounted original inventory")

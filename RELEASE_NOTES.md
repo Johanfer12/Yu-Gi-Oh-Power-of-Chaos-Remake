@@ -4,6 +4,10 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.5
+
+- **Android sensor landscape orientation.** Switch the Android export from fixed Landscape to Sensor Landscape so the screen rotates automatically in Reverse Landscape (e.g. with left-side USB-C controllers) without third-party rotation apps (issue #47).
+
 ## v0.1.0-beta.4
 
 - Fixed a freeze during multi-link chains (such as Magic Jammer) when running above 30 FPS (60/120/144 Hz) across Yugi, Kaiba, and Joey (#46).
