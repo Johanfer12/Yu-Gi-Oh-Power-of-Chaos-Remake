@@ -387,30 +387,46 @@ func _setup_detail() -> void:
 	_detail_stats.add_theme_color_override("font_color", Color(DETAIL_COLORS[game]["stats"]))
 	_detail_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_detail_stats)
+	if Assets.lang != "j":
+		_set_detail_fonts()
 	if game == "joey":
-		if Assets.lang != "j":
-			_set_joey_detail_fonts()
 		_detail_icons = load("res://scenes/duel/duel_detail_icons.gd").new()
 		_detail_icons.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(_detail_icons)
 
 
-func _set_joey_detail_fonts() -> void:
-	# 41b3e0 usa Arial para el texto latino y Courier New para el renglón de cifras.
-	var body := SystemFont.new()
-	body.font_names = PackedStringArray(["Arial", "Liberation Sans", "Roboto", "sans-serif"])
-	var title := SystemFont.new()
-	title.font_names = body.font_names
-	title.font_weight = 700
+func _set_detail_fonts() -> void:
+	# Yugi (51b890), Kaiba (51dc40) y Joey (41b3e0/544b80) usan Arial para el texto
+	# latino y Joey usa Courier New para el renglón de cifras.
+	var body: Font
+	var title: Font
+	var stats: Font
+	if Paths.android_platform():
+		body = load("res://assets/fonts/LiberationSans-Regular.ttf")
+		title = load("res://assets/fonts/LiberationSans-Bold.ttf")
+		stats = load("res://assets/fonts/LiberationMono-Bold.ttf") if game == "joey" else title
+	else:
+		var desktop_body := SystemFont.new()
+		desktop_body.font_names = PackedStringArray(["Arial", "Liberation Sans", "Roboto", "sans-serif"])
+		var desktop_title := SystemFont.new()
+		desktop_title.font_names = desktop_body.font_names
+		desktop_title.font_weight = 700
+		body = desktop_body
+		title = desktop_title
+		if game == "joey":
+			var desktop_stats := SystemFont.new()
+			desktop_stats.font_names = PackedStringArray(["Courier New", "Liberation Mono", "monospace"])
+			desktop_stats.font_weight = 700
+			stats = desktop_stats
+		else:
+			stats = desktop_title
 	_description.add_theme_font_override("normal_font", body)
 	_description.add_theme_font_override("bold_font", title)
-	_description.add_theme_font_size_override("normal_font_size", 11)
-	_description.add_theme_constant_override("line_separation", 19 - ceili(body.get_height(11)))
-	var stats := SystemFont.new()
-	stats.font_names = PackedStringArray(["Courier New", "Liberation Mono", "monospace"])
-	stats.font_weight = 700
 	_detail_stats.add_theme_font_override("font", stats)
-	_detail_stats.add_theme_font_size_override("font_size", 12)
+	if game == "joey":
+		_description.add_theme_font_size_override("normal_font_size", 11)
+		_description.add_theme_constant_override("line_separation", 19 - ceili(body.get_height(11)))
+		_detail_stats.add_theme_font_size_override("font_size", 12)
 
 
 ## Eventos del motor que fijan la carta del panel de detalle (duelo normal y demo).
@@ -961,6 +977,16 @@ func _redraw() -> void:
 			# bit 14 de la palabra: posicion de defensa (va tumbada)
 			var defense := z < 5 and bool(obj["defense"])
 			var card := _card(int(obj["card"]), pos, CARD_SIZE, face_up, defense, p == 1)
+			# Y410ca0 / Ka / Jo: marco azul (propio) o rojo (rival) sobre la carta señalada.
+			if card != null and _hover_card.get("p", -1) == p \
+					and _hover_card.get("loc", -1) == (0 if z < 5 else 5 if z < 10 else 10) \
+					and _hover_card.get("i", -1) == (z if z < 5 else z - 5 if z < 10 else 0):
+				var frame := Sprite2D.new()
+				frame.texture = Assets.texture("%s/duel/card/%s.png" % [game, "card_waku#s2" if p == 1 else "card_waku#s"])
+				if frame.texture != null:
+					frame.position = pos
+					frame.rotation = PI / 2.0 if defense else 0.0
+					_board.add_child(frame)
 			if card != null and face_up and game == "joey" and _duel is JoeyPresentationAdapter and int(obj["card"]) in [0x479, 0x47a]:
 				_draw_joey_trap_type(p, z, pos)
 			_register_card(pos, Vector2(CARD_SIZE.y, CARD_SIZE.x) if defense else CARD_SIZE, p, 0 if z < 5 else 5 if z < 10 else 10, z if z < 5 else z - 5 if z < 10 else 0, int(obj["card"]), face_up or p == 0)
@@ -1012,11 +1038,10 @@ func _redraw() -> void:
 					sprite.scale.x *= maxf(absf(cos(flip_frac * PI)), 0.02)
 				sprite.position = _hand_blend.at(p * 256 + i, pos)
 				_hand_sprites.append([p * 256 + i, sprite, pos])
-				# Joey rodea la carta levantada con card_waku#l (108x153, 4 px por lado): visible
-				# en todas las capturas del original con el puntero sobre la mano (25-10-2026).
-				if game == "joey" and _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == 11 and _hover_card.get("i", -1) == i:
+				# Y410ca0 / Ka / Jo rodean la carta señalada de la mano con card_waku#l / #l2 (108x153).
+				if _hover_card.get("p", -1) == p and _hover_card.get("loc", -1) == 11 and _hover_card.get("i", -1) == i:
 					var frame := Sprite2D.new()
-					frame.texture = Assets.texture("joey/duel/card/card_waku#l.png")
+					frame.texture = Assets.texture("%s/duel/card/%s.png" % [game, "card_waku#l2" if p == 1 else "card_waku#l"])
 					if frame.texture != null:
 						frame.centered = false
 						frame.offset = Vector2(-54, -76)

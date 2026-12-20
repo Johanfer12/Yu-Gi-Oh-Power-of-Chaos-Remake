@@ -327,7 +327,10 @@ class ImportTests(unittest.TestCase):
         for name in ("game/project.godot", "game/scenes/title/yugi_title_puzzle.gdshader",
                      "game/scenes/launcher/content_setup.gd", "tools/pocx/import_games.py",
                      "game/assets/music/launcher_theme.mp3", "game/assets/backgrounds/yugi_duel.jpg",
-                     "game/assets/backgrounds/joey_duel.png"):
+                     "game/assets/backgrounds/joey_duel.png",
+                     "game/assets/fonts/LiberationSans-Regular.ttf",
+                     "game/assets/fonts/LiberationSans-Bold.ttf",
+                     "game/assets/fonts/LiberationMono-Bold.ttf"):
             self.assertTrue(module.allowed(Path(name)), name)
 
 

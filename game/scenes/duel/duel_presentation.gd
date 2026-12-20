@@ -1371,6 +1371,8 @@ func _render_sacrifice(s: Dictionary) -> void:
 
 
 func _has_tick_work() -> bool:
+	# D56: un eslabón puede seguir entrando aunque no haya efecto activo ni
+	# overlays. A FPS altos hay que conservar la fracción de tick entre dibujos.
 	return not active.is_empty() or not pending.is_empty() or not overlays.is_empty() \
 			or not _sacrifice.is_empty() or _battle["state"] != 0 or _shade_moving() \
 			or _chains_busy() or _demo_shade_closing != ""

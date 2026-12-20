@@ -46,11 +46,19 @@ func _ready() -> void:
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 468470: familia1=Arial en regiones occidentales (51b890), altura GDI24.
 	# Arial tiene3px de leading interno a esa altura: cuerpo21 y línea26 (536330).
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Arial"])
-	var bold := SystemFont.new()
-	bold.font_names = font.font_names
-	bold.font_weight = 700
+	var font: Font
+	var bold: Font
+	if Paths.android_platform() and Assets.lang != "j":
+		font = load("res://assets/fonts/LiberationSans-Regular.ttf")
+		bold = load("res://assets/fonts/LiberationSans-Bold.ttf")
+	else:
+		var sys := SystemFont.new()
+		sys.font_names = PackedStringArray(["Arial"])
+		var sys_bold := SystemFont.new()
+		sys_bold.font_names = sys.font_names
+		sys_bold.font_weight = 700
+		font = sys
+		bold = sys_bold
 	_text.add_theme_font_override("normal_font", font)
 	_text.add_theme_font_override("bold_font", bold)
 	_text.add_theme_font_size_override("normal_font_size", 21)

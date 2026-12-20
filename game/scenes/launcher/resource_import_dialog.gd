@@ -152,6 +152,7 @@ func _ready() -> void:
 		# En Android no hay botón de voces: los 6 botones forman una cuadrícula limpia 2x3.
 		_voice = _make_action("voice")
 		_voice.visible = false
+		actions.add_child(_voice)
 		_buttons["voice"] = _voice
 		for kind: String in ["save", "packs", "ydc", "ydr", "background", "default_background"]:
 			var button := _make_action(kind)
@@ -204,6 +205,11 @@ func _ready() -> void:
 		var bottom_gap := Control.new()
 		bottom_gap.custom_minimum_size.y = 6
 		_box.add_child(bottom_gap)
+	else:
+		# También la variante de escritorio debe poseer el nodo para que se
+		# libere cuando se sale de la biblioteca después de descartar un duelo.
+		_game_hint.hide()
+		_box.add_child(_game_hint)
 	_box.add_child(_status)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 14)

@@ -7,7 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-from prepare_public import ROOT, OWN_ASSETS, LAUNCHER_ART, PROJECT_LICENSE_FILES, allowed
+from prepare_public import ROOT, OWN_ASSETS, LAUNCHER_ART, DETAIL_FONTS, PROJECT_LICENSE_FILES, allowed
 
 ANDROID_LAUNCHER_ART = {
     "game/assets/icons/launcher-adaptive-foreground.svg",
@@ -31,7 +31,7 @@ def prepare_android(source: Path, output: Path) -> dict:
                 "game/tests/android_bundle_test.gd", "game/tests/android_engine_bundle_test.gd"}:
             if path.is_symlink() or not path.resolve().is_relative_to(source):
                 raise ValueError("Enlace no publicable: " + name)
-            if name in OWN_ASSETS or name in LAUNCHER_ART:
+            if name in OWN_ASSETS | LAUNCHER_ART | DETAIL_FONTS:
                 if path.read_bytes() != (ROOT / relative).read_bytes():
                     raise ValueError("Recurso distinto al aprobado: " + name)
             else:
@@ -66,12 +66,13 @@ def prepare_android(source: Path, output: Path) -> dict:
         "*.apk\n*.pck\n*.iso\n*.exe\n*.dat\n*.bin\n*.keystore\n*.jks\n.env*\n", encoding="utf8")
     (output / ".gitattributes").write_bytes(b"* text=auto eol=lf\n")
     for path in output.rglob("*"):
-        if path.is_file() and path.relative_to(output).as_posix() not in OWN_ASSETS | LAUNCHER_ART:
+        if path.is_file() and path.relative_to(output).as_posix() not in OWN_ASSETS | LAUNCHER_ART | DETAIL_FONTS:
             path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
     manifest = {path.relative_to(output).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in sorted(output.rglob("*")) if path.is_file()}
     report = {"format": 1, "files": manifest, "git_history_included": False,
-              "policy": "Android source allowlist; approved remake assets and launcher icon only",
+              "policy": "Android source allowlist; approved remake assets, launcher art and licensed detail fonts",
+              "third_party_detail_fonts": sorted(DETAIL_FONTS),
               "original_game_data_included": False, "private_signing_key_included": False,
               "legal_clearance": False}
     (output / "PUBLICATION_MANIFEST.json").write_text(json.dumps(report, indent=2), encoding="utf8", newline="\n")

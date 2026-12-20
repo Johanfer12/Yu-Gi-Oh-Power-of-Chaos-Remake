@@ -542,6 +542,13 @@ void fragment() {
 					sprite.material = material
 			7:
 				if index >= 0: index = mini(layout.items.size() - 1, index)
+			12:
+				# 416bc0 case 0xc: base frame at zero, then the two overlays,
+				# three native ticks per frame. Reaction04 has three hand images.
+				var count := mini(3, layout.items.size() - group - 1)
+				if count > 0:
+					var step := (frame / 3) % count
+					if step > 0: index = group + 1 + step
 		if index >= 0: _sprite(canvas, portrait_game, layout.resource(index), origin + Vector2(layout.position(index)))
 
 static func _turn_banner(owner: Node2D, name: String, angle: int) -> void:

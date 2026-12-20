@@ -510,12 +510,19 @@ func _dispatch_click(button: MouseButton, point: Vector2, pile_request := -1) ->
 	if pile_request >= 0:
 		await get_tree().create_timer(2.0 / NativeClock.HZ).timeout
 		if joey_pile:
+			# 5a0150 ofrece Rendirse al pulsar el propio mazo. Exigir antes
+			# la acción de consulta impide que llegue ese primer clic.
+			var scene: Node = Game._screen
+			if not is_instance_valid(scene) or not PlatformInput._normal_duel_active(): return
+			var hit: Dictionary = scene._hit_card(_scene_point(point))
+			var own_deck: bool = hit.get("p", -1) == 0 and hit.get("loc", -1) == 13
 			# 5a0010 ofrece la consulta al acabar todos los objetos de la jugada.
 			var deadline := Time.get_ticks_msec() + JOEY_PILE_TIMEOUT_MS
 			while generation == _generation and pile_request == _pile_request:
-				var scene: Node = Game._screen
+				scene = Game._screen
+				if not is_instance_valid(scene) or not PlatformInput._normal_duel_active(): return
 				if not scene._visual.busy() and scene._waiting_for_player() \
-						and (scene._duel.m.u16(0xa1340a) & JOEY_VIEW_PILE_ACTION) != 0:
+						and (own_deck or (scene._duel.m.u16(0xa1340a) & JOEY_VIEW_PILE_ACTION) != 0):
 					break
 				if Time.get_ticks_msec() >= deadline: return
 				await get_tree().process_frame

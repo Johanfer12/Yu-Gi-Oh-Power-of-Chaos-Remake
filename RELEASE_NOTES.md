@@ -4,6 +4,10 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.7
+
+- **Discard stability, Joey surrender, and duel visual parity.** Deferred saved-duel discard confirmation and cleaned up hidden dialog controls to prevent crashes when entering Deck Construction or starting a new duel/match after discarding. Aligned Ground Collapse markers on both rows against native x86 coordinates, restored Joey's finger-twitching reaction animation, added blue/red hover borders across Yugi, Kaiba, and Joey, bundled Liberation Sans and Liberation Mono for Android card details and dialogs, and fixed double-tap surrender on the deck in Joey (issue #51).
+
 ## v0.1.0-beta.6
 
 - **Gamepad layout, touch special summons, and duel visual polish.** Updated controller buttons to an Xbox-style layout (A to confirm, B/Start for back, X to switch card action, Y for right-click/phase menu) with Android D-pad deduplication (issue #47). Fixed touch Special Summons with multiple card actions (e.g. The Fiend Megacyber), added smooth flip animation when revealing/hiding the opponent's hand, fixed graveyard window flicker while dragging, and restored Joey's phase banner turn-change rotation (issue #50).

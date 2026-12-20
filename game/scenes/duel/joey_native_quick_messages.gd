@@ -12,8 +12,13 @@ var _clock := 0.0
 func _ready() -> void:
 	z_index = 86
 	_layout = Assets.layout(DIR + "popup.txt")
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Arial"])
+	var font: Font
+	if Paths.android_platform() and Assets.lang != "j":
+		font = load("res://assets/fonts/LiberationSans-Regular.ttf")
+	else:
+		var sys := SystemFont.new()
+		sys.font_names = PackedStringArray(["Arial"])
+		font = sys
 	for side in 2:
 		var text := RichTextLabel.new()
 		text.bbcode_enabled = true

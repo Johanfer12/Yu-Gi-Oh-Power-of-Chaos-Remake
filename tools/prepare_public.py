@@ -38,11 +38,16 @@ LAUNCHER_ART = {
     "game/assets/icons/egypt/horus.svg",
 }
 README_SCREENSHOTS = {"docs/images/launcher-library-en.png", "docs/images/launcher-import-en.png"}
+DETAIL_FONTS = {
+    "game/assets/fonts/LiberationSans-Regular.ttf",
+    "game/assets/fonts/LiberationSans-Bold.ttf",
+    "game/assets/fonts/LiberationMono-Bold.ttf",
+}
 
 
 def allowed(relative: Path) -> bool:
     path = relative.as_posix()
-    if path in TOP or path in TOOL_TOP or path in OWN_ASSETS or path in LAUNCHER_ART or path in README_SCREENSHOTS:
+    if path in TOP or path in TOOL_TOP or path in OWN_ASSETS or path in LAUNCHER_ART or path in README_SCREENSHOTS or path in DETAIL_FONTS:
         return True
     if path == "game/share_smoke.gd":
         return False
@@ -66,7 +71,7 @@ def prepare(output: Path) -> dict:
     for source in selected:
         if source.is_symlink() or not source.resolve().is_relative_to(ROOT):
             raise ValueError(f"Enlace no permitido: {source.relative_to(ROOT)}")
-        if source.relative_to(ROOT).as_posix() not in OWN_ASSETS | LAUNCHER_ART | README_SCREENSHOTS:
+        if source.relative_to(ROOT).as_posix() not in OWN_ASSETS | LAUNCHER_ART | README_SCREENSHOTS | DETAIL_FONTS:
             source.read_text(encoding="utf-8-sig") # source text or explicitly approved own assets
     output.mkdir(parents=True)
     manifest = {}
@@ -75,7 +80,7 @@ def prepare(output: Path) -> dict:
         dest = output / relative
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, dest)
-        if relative.as_posix() not in OWN_ASSETS | LAUNCHER_ART | README_SCREENSHOTS:
+        if relative.as_posix() not in OWN_ASSETS | LAUNCHER_ART | README_SCREENSHOTS | DETAIL_FONTS:
             dest.write_bytes(dest.read_bytes().replace(b"\r\n", b"\n"))
         manifest[relative.as_posix()] = hashlib.sha256(dest.read_bytes()).hexdigest()
     ignore = ("# Solo fuentes; los recursos y configuraciones privadas nunca se publican\n"
@@ -92,6 +97,7 @@ def prepare(output: Path) -> dict:
               "documentation_screenshots_requested_by_user": sorted(README_SCREENSHOTS),
               "remake_assets_confirmed_by_user": sorted(OWN_ASSETS),
               "original_launcher_art_created_for_project": sorted(LAUNCHER_ART),
+              "third_party_detail_fonts": sorted(DETAIL_FONTS),
               "derived_logo_outline_geometry_requested_by_user": "game/scenes/launcher/logo_contours.gd",
               "legal_clearance": False}
     (output / "PUBLICATION_MANIFEST.json").write_text(json.dumps(report, indent=2), encoding="utf-8", newline="\n")

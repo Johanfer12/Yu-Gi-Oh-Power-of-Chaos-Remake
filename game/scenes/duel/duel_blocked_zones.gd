@@ -11,10 +11,11 @@ func _init() -> void:
 	states.resize(10)
 	for index in 10:
 		var sprite := Sprite2D.new()
-		# Joey 449850 usa la posición de la zona como ancla. La textura
-		# chinka se dibuja 8 px por encima del centro de la carta (D52).
-		sprite.position = DuelGeometry.zone(index / 5, index % 5)
-		sprite.offset = Vector2(0, -8)
+		# 45c3b0: llama 45c280 y suma 8; resta otros 16 si es la fila rival.
+		# El ancla nativa de 449850 queda en y360/y240 (D55, 20 casos x86).
+		var p := index / 5
+		sprite.position = DuelGeometry.zone(p, index % 5)
+		sprite.offset = Vector2(0, 8 if p == 0 else -8)
 		sprite.visible = false
 		add_child(sprite)
 		_sprites.append(sprite)
