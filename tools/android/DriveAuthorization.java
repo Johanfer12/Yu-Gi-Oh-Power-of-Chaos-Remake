@@ -108,6 +108,16 @@ public final class DriveAuthorization extends GodotPlugin {
         }
     }
 
+    @UsedByGodot
+    public void clearToken(String token) {
+        Activity activity = getActivity();
+        if (activity == null || token == null || token.isEmpty()) {
+            return;
+        }
+        activity.runOnUiThread(() -> Identity.getAuthorizationClient(activity)
+            .clearToken(ClearTokenRequest.builder().setToken(token).build()));
+    }
+
     private void cancelRequest(Activity activity, int request, String error) {
         if (activeRequest != request) {
             return;

@@ -268,17 +268,27 @@ func link() -> void:
 
 
 func _link_android(serial: int) -> void:
-	var result := await _authorize_android(true)
-	if serial != _link_serial:
-		return
-	if result.token == "":
-		_set_state("off", "" if result.error == "cancelled" else _android_error(result.error))
-		return
-	var account := await _drive_account(result.token)
-	if serial != _link_serial:
-		return
+	var rejected := ""
+	var result := {}
+	var lookup := {}
+	for attempt in 2:
+		result = await _authorize_android(true, rejected)
+		if serial != _link_serial:
+			return
+		if result.token == "":
+			_set_state("off", "" if result.error == "cancelled" else _android_error(result.error))
+			return
+		lookup = await _drive_account(result.token)
+		if serial != _link_serial:
+			return
+		if lookup.code != 401 or attempt == 1:
+			break
+		rejected = result.token
+	var account: String = lookup.account
 	if account.is_empty():
-		_set_state("off", "No se pudo comprobar la cuenta en Drive. / Could not verify the account in Drive.")
+		var reason := str(lookup.error)
+		_set_state("off", "No se pudo comprobar la cuenta en Drive. / Could not verify the account in Drive."
+				if reason.is_empty() else reason)
 		return
 	if not _store_token(account, "android"):
 		_set_state("off", "No se pudo guardar la vinculación de Drive. / Could not save the Drive connection.")
@@ -313,12 +323,13 @@ func _authorize_android(interactive: bool, rejected_token := "") -> Dictionary:
 	return result if not result.is_empty() else {"token": "", "error": "timeout"}
 
 
-func _drive_account(token: String) -> String:
+func _drive_account(token: String) -> Dictionary:
 	var about := await _request(HTTPClient.METHOD_GET, _api + "/drive/v3/about?fields=user(permissionId)",
 			["Authorization: Bearer " + token], PackedByteArray())
+	var data := _json(about)
 	if about.code != 200:
-		return ""
-	return str(_json(about).get("user", {}).get("permissionId", ""))
+		return {"account": "", "code": int(about.get("code", 0)), "error": _error_text(about, data)}
+	return {"account": str(data.get("user", {}).get("permissionId", "")), "code": 200, "error": ""}
 
 
 func _android_error(error: String) -> String:
@@ -457,6 +468,8 @@ func unlink() -> void:
 		_set_state("syncing")
 		if await _ensure_token():
 			_post_form(_oauth + "/revoke", {"token": _access_token})
+			if is_instance_valid(_android_auth) and _android_auth.has_method(&"clearToken"):
+				_android_auth.clearToken(_access_token)
 	if _refresh_token != "":
 		_post_form(_oauth + "/revoke", {"token": _refresh_token}) # sin esperar: basta con olvidarlo aqui
 	_forget_session()
@@ -1085,17 +1098,27 @@ func _ensure_token(rejected_token := "") -> bool:
 		return true
 	if _token_client == "android":
 		var serial := _link_serial
-		var result := await _authorize_android(false, rejected_token)
-		if serial != _link_serial:
-			return false
-		if result.token == "":
-			detail = _android_error(result.error)
-			return false
-		var account := await _drive_account(result.token)
-		if serial != _link_serial:
-			return false
+		var rejected := rejected_token
+		var result := {}
+		var lookup := {}
+		var attempts := 1 if not rejected.is_empty() else 2
+		for attempt in attempts:
+			result = await _authorize_android(false, rejected)
+			if serial != _link_serial:
+				return false
+			if result.token == "":
+				detail = _android_error(result.error)
+				return false
+			lookup = await _drive_account(result.token)
+			if serial != _link_serial:
+				return false
+			if lookup.code != 401 or attempt == attempts - 1:
+				break
+			rejected = result.token
+		var account: String = lookup.account
 		if account.is_empty() or account != _android_account:
-			detail = "No se pudo confirmar la cuenta vinculada. / Could not verify the linked account."
+			detail = (str(lookup.error) if account.is_empty() and not str(lookup.error).is_empty()
+					else "No se pudo confirmar la cuenta vinculada. / Could not verify the linked account.")
 			return false
 		_accept_token({"access_token": result.token})
 		return true

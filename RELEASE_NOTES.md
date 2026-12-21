@@ -4,6 +4,10 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.8
+
+- **Android Google Drive reconnection fix.** Cleared cached Google Play Services access tokens when unlinking and added automatic token clearing and retry when Drive returns 401 during account verification, fixing account verification errors after reconnecting or switching accounts on Android (issue #52).
+
 ## v0.1.0-beta.7
 
 - **Discard stability, Joey surrender, and duel visual parity.** Deferred saved-duel discard confirmation and cleaned up hidden dialog controls to prevent crashes when entering Deck Construction or starting a new duel/match after discarding. Aligned Ground Collapse markers on both rows against native x86 coordinates, restored Joey's finger-twitching reaction animation, added blue/red hover borders across Yugi, Kaiba, and Joey, bundled Liberation Sans and Liberation Mono for Android card details and dialogs, and fixed double-tap surrender on the deck in Joey (issue #51).
