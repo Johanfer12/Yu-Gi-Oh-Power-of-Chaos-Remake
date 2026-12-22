@@ -64,11 +64,13 @@ func reindex() -> void:
 	if Paths.cmdline_value("no-packs") == "":
 		for pack_dir in AssetPacks.enabled_pack_dirs():
 			_scan_pack_scale = 1
-			var meta_path := pack_dir.path_join("pack.json")
+			var meta_path := pack_dir.path_join(AssetPacks.PACK_META_NAME)
 			if FileAccess.file_exists(meta_path):
 				var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
 				if meta is Dictionary:
-					_scan_pack_scale = clampi(int(meta.get("texture_scale", 1)), 1, 4)
+					var raw_scale: Variant = meta.get("texture_scale", 1)
+					if typeof(raw_scale) in [TYPE_INT, TYPE_FLOAT]:
+						_scan_pack_scale = clampi(int(raw_scale), 1, 4)
 			_scan(pack_dir, "", true)
 	_voice_packs.clear()
 	var voices: Variant = read_json("voice_manifest.json")
@@ -191,7 +193,7 @@ func texture(rel_path: String) -> Texture2D:
 		var tex := ImageTexture.create_from_image(image)
 		var scale_factor := int(_pack_scales.get(path, 1))
 		if scale_factor > 1 and image.get_width() % scale_factor == 0 and image.get_height() % scale_factor == 0:
-			tex.set_size_override(Vector2i(Vector2(image.get_size()) / float(scale_factor)))
+			tex.set_size_override(Vector2i(image.get_width() / scale_factor, image.get_height() / scale_factor))
 		if is_keyed:
 			tex.set_meta("keyed_alpha", true)
 		_textures[path] = tex

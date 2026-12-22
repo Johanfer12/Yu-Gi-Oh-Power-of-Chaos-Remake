@@ -139,7 +139,8 @@ func _ready() -> void:
 		puzzle_material.shader = preload("res://scenes/title/yugi_title_puzzle.gdshader")
 		puzzle_material.set_shader_parameter("background_image", Assets.texture("yugi/title/title2g.bmp"))
 		puzzle_material.set_shader_parameter("origin", Vector2i(_puzzle.position))
-		puzzle_material.set_shader_parameter("logical_size", _puzzle.texture.get_size())
+		if _puzzle.texture != null:
+			puzzle_material.set_shader_parameter("logical_size", _puzzle.texture.get_size())
 		_puzzle.material = puzzle_material
 		_puzzle.visible = false
 		add_child(_puzzle)
