@@ -190,29 +190,34 @@ func _composed(icon: int) -> Texture2D:
 	if not Assets.exists(path) or not Assets.exists(loop_path):
 		return null
 	var loop_tex := Assets.texture(loop_path)
-	var loop_h := int(loop_tex.get_height())
-	var offset := (_counter / 8) % loop_h
+	var loop := loop_tex.get_image()
+	var loop_h := loop.get_height()
+	var loop_scale := float(loop_h) / loop_tex.get_height()
+	var offset := int(_counter / 8 * loop_scale) % loop_h
 	var key := "%d/%d" % [icon, offset]
 	if _cache.has(key):
 		return _cache[key]
-	var mask := Assets.texture(path).get_image()
-	var loop := loop_tex.get_image()
+	var mask_texture := Assets.texture(path)
+	var mask := mask_texture.get_image()
 	mask.decompress()
 	loop.decompress()
 	loop.convert(Image.FORMAT_RGBA8)
 	var w := mask.get_width()
 	var h := mask.get_height()
+	var x_ratio := (float(loop.get_width()) / loop_tex.get_width()) / (float(w) / mask_texture.get_width())
+	var y_ratio := loop_scale / (float(h) / mask_texture.get_height())
 	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	for y in h:
-		var src_y := (offset + y) % loop_h
+		var src_y := (offset + int(y * y_ratio)) % loop_h
 		for x in w:
 			var a := mask.get_pixel(x, y).a
 			if a <= 0.0:
 				continue
-			var c := loop.get_pixel(mini(x, loop.get_width() - 1), src_y)
+			var c := loop.get_pixel(mini(int(x * x_ratio), loop.get_width() - 1), src_y)
 			c.a = a
 			out.set_pixel(x, y, c)
 	var tex := ImageTexture.create_from_image(out)
+	tex.set_size_override(Vector2i(mask_texture.get_size()))
 	_cache[key] = tex
 	return tex
 

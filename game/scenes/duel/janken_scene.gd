@@ -359,6 +359,8 @@ func _dimmed(tex: Texture2D) -> Texture2D:
 		return null
 	var image := tex.get_image()
 	image.convert(Image.FORMAT_RGBA8)
+	if image.has_mipmaps():
+		image.clear_mipmaps()
 	var data := image.get_data()
 	for i in range(0, data.size(), 4):
 		if data[i + 3] == 0:
@@ -368,8 +370,10 @@ func _dimmed(tex: Texture2D) -> Texture2D:
 		data[i + 2] = data[i + 2] * 0xa0 / 255
 		if data[i] == 0 and data[i + 1] == 0 and data[i + 2] == 0:
 			data[i + 3] = 0
-	return ImageTexture.create_from_image(Image.create_from_data(image.get_width(),
+	var result := ImageTexture.create_from_image(Image.create_from_data(image.get_width(),
 			image.get_height(), false, Image.FORMAT_RGBA8, data))
+	result.set_size_override(Vector2i(tex.get_size()))
+	return result
 
 
 func _initial_scroll() -> int:

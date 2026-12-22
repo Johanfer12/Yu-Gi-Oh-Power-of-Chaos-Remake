@@ -28,6 +28,8 @@ const AssetPacks = preload("res://core/asset_packs.gd")
 var lang := "s"
 var _index := {}        # ruta relativa en minusculas -> ruta absoluta
 var _pack_paths := {}   # ruta absoluta -> true si proviene de un pack personalizado
+var _pack_scales := {}
+var _scan_pack_scale := 1
 var _textures := {}     # ruta absoluta -> Texture2D
 var _hd_lru: Array[String] = [] # cola LRU para texturas HD de packs (>256 px) para acotar RAM en Android
 var _layouts := {}      # ruta absoluta -> Layout
@@ -42,6 +44,7 @@ func _ready() -> void:
 func reindex() -> void:
 	_index.clear()
 	_pack_paths.clear()
+	_pack_scales.clear()
 	_textures.clear()
 	_hd_lru.clear()
 	_layouts.clear()
@@ -60,6 +63,12 @@ func reindex() -> void:
 	# Se escanean despues de data/ en orden de prioridad sin modificar los archivos importados.
 	if Paths.cmdline_value("no-packs") == "":
 		for pack_dir in AssetPacks.enabled_pack_dirs():
+			_scan_pack_scale = 1
+			var meta_path := pack_dir.path_join("pack.json")
+			if FileAccess.file_exists(meta_path):
+				var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
+				if meta is Dictionary:
+					_scan_pack_scale = clampi(int(meta.get("texture_scale", 1)), 1, 4)
 			_scan(pack_dir, "", true)
 	_voice_packs.clear()
 	var voices: Variant = read_json("voice_manifest.json")
@@ -180,6 +189,9 @@ func texture(rel_path: String) -> Texture2D:
 		if is_hd and not image.has_mipmaps():
 			image.generate_mipmaps()
 		var tex := ImageTexture.create_from_image(image)
+		var scale_factor := int(_pack_scales.get(path, 1))
+		if scale_factor > 1 and image.get_width() % scale_factor == 0 and image.get_height() % scale_factor == 0:
+			tex.set_size_override(Vector2i(Vector2(image.get_size()) / float(scale_factor)))
 		if is_keyed:
 			tex.set_meta("keyed_alpha", true)
 		_textures[path] = tex
@@ -232,6 +244,7 @@ func _scan(abs_dir: String, rel_dir: String, from_pack := false) -> void:
 			_index[key] = abs_path
 			if from_pack:
 				_pack_paths[abs_path] = true
+				_pack_scales[abs_path] = _scan_pack_scale
 				# Permite que un pack en .webp/.jpg sobreescriba un .png de data/, y .ogg a .wav.
 				for ext in [".webp", ".jpg", ".jpeg"]:
 					if key.ends_with(ext):

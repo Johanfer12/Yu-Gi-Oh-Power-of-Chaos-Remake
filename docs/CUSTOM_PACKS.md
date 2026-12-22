@@ -64,3 +64,8 @@ Place a `pack.json` at the root of the pack to give it a clean name in the launc
   "version": "1.0"
 }
 ```
+
+For a pack with uniformly enlarged textures, add `"texture_scale": 2` to
+`pack.json` for double-size images. The game retains the image resolution
+while using the original dimensions for layout. Omit this setting for
+original-size packs. Supported scale factors range from 1 to 4.
