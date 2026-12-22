@@ -4,6 +4,10 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.9
+
+- **HD visual texture pack scaling.** Added optional `texture_scale` support in custom pack metadata (1x-4x) so HD visual packs preserve original layout sizes across sprites, the Yugi title puzzle, card list previews, duel attachment icons, and Janken dimming without breaking vanilla packs (PR #53, thanks @mrYastronaut).
+
 ## v0.1.0-beta.8
 
 - **Android Google Drive reconnection fix.** Cleared cached Google Play Services access tokens when unlinking and added automatic token clearing and retry when Drive returns 401 during account verification, fixing account verification errors after reconnecting or switching accounts on Android (issue #52).
