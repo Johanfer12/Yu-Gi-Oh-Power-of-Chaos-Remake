@@ -18,7 +18,7 @@ const GOLD_DARK := Color(0.42, 0.27, 0.06)
 const BRONZE := Color(0.62, 0.43, 0.12)
 const STONE := Color(0.07, 0.05, 0.04)
 const OUTLINE := Color(0.35, 0.08, 0.02)
-const PANEL_SIZE := Vector2(540, 458)
+const PANEL_SIZE := Vector2(540, 508)
 const ROW_TOP := 92.0             # primera fila bajo la cabecera del panel
 const ROW_PITCH := 50.0
 const CONTROL_X := 220.0          # columna de valores, alineada en todas las filas
@@ -60,6 +60,7 @@ var _panel_title := Label.new()
 var _keyboard_focus := false
 var _reset_dialog := ConfirmationDialog.new()
 var _reset_result := AcceptDialog.new()
+var _export_picker := FileDialog.new()
 var _cloud_dialog: AcceptDialog = preload("res://scenes/launcher/cloud_dialog.gd").new()
 const DialogTheme = preload("res://scenes/launcher/dialog_theme.gd")
 const LauncherStyle = preload("res://scenes/launcher/launcher_style.gd")
@@ -86,6 +87,12 @@ func _ready() -> void:
 	add_child(_reset_dialog)
 	add_child(_reset_result)
 	_reset_dialog.confirmed.connect(_confirm_reset)
+	_export_picker.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	_export_picker.access = FileDialog.ACCESS_FILESYSTEM
+	_export_picker.use_native_dialog = true
+	_export_picker.current_file = SaveData.FILE_NAME
+	_export_picker.file_selected.connect(_on_export_selected)
+	add_child(_export_picker)
 	add_child(_cloud_dialog)
 	DialogTheme.apply(_reset_dialog, true)
 	DialogTheme.apply(_reset_result)
@@ -147,7 +154,7 @@ func _settings_center() -> Vector2:
 
 
 func _panel_rect() -> Rect2:
-	var panel_size := Vector2(540, 516) if _mobile_controls() else PANEL_SIZE
+	var panel_size := Vector2(540, 566) if _mobile_controls() else PANEL_SIZE
 	return Rect2((_screen() - panel_size) / 2.0, panel_size)
 
 
@@ -161,8 +168,16 @@ func _mode_rect(mode: String) -> Rect2:
 	return Rect2(box.position + Vector2(width + 8.0 if mode == "menu" else 0.0, 0), Vector2(width, box.size.y))
 
 
-func _reset_row() -> int:
+func _export_row() -> int:
 	return 7 if _mobile_controls() else 6
+
+
+func _export_rect() -> Rect2:
+	return _control_rect(_export_row())
+
+
+func _reset_row() -> int:
+	return 8 if _mobile_controls() else 7
 
 
 ## Android con recursos importados: Importar .pck sustituye el paquete (p. ej. para añadir Kaiba).
@@ -208,6 +223,8 @@ func _option_rect(row: int) -> Rect2:
 
 func _hit(pos: Vector2) -> String:
 	if panel_open:
+		if _export_rect().has_point(pos):
+			return "export"
 		for choice in ["reset", "pack"]:
 			if _save_rect(choice).has_point(pos):
 				return choice
@@ -278,6 +295,9 @@ func _input(event: InputEvent) -> void:
 				exit_requested.emit()
 			"update":
 				update_requested.emit()
+			"export":
+				_focused_row = _export_row()
+				_request_export()
 			"reset":
 				_focused_row = _reset_row()
 				_save_choice = "reset"
@@ -323,12 +343,14 @@ func _input(event: InputEvent) -> void:
 		if _focused_row == 0:
 			_set_volume(volume + KEY_STEP * step)
 			_save()
-		elif _focused_row < _reset_row():
+		elif _focused_row < _export_row():
 			_cycle_option(_focused_row - 1, step)
-		elif _pack_available():
+		elif _focused_row == _reset_row() and _pack_available():
 			_save_choice = "pack" if _save_choice == "reset" else "reset"
 	elif event.is_action_pressed("ui_accept"):
-		if _focused_row == _reset_row():
+		if _focused_row == _export_row():
+			_request_export()
+		elif _focused_row == _reset_row():
 			if _save_choice == "pack" and _pack_available():
 				_import_pack()
 			else:
@@ -342,6 +364,33 @@ func _import_pack() -> void:
 	var setup: Control = load("res://scenes/launcher/android_content_setup.gd").new()
 	setup.replace = true
 	Game.goto(setup)
+
+
+func _request_export() -> void:
+	var spanish := Assets.lang == "s"
+	_export_picker.title = "Exportar partida (system.json)" if spanish else "Export save data (system.json)"
+	_export_picker.current_file = SaveData.FILE_NAME
+	if OS.has_feature("android"):
+		_export_picker.filters = PackedStringArray(["*.json;Save data (.json);application/json"])
+		_export_picker.popup_file_dialog.call_deferred()
+	else:
+		_export_picker.filters = PackedStringArray(["*.json ; Save data (.json)"])
+		_export_picker.popup_centered_ratio.call_deferred(0.75)
+
+
+func _on_export_selected(dest: String) -> void:
+	var spanish := Assets.lang == "s"
+	var res := SaveData.export_save_json(dest)
+	if bool(res.get("ok", false)):
+		_reset_result.title = "Partida exportada" if spanish else "Save exported"
+		_reset_result.dialog_text = ("Copia de seguridad guardada correctamente."
+			if spanish else "Save backup exported successfully.")
+		if not dest.begins_with("content://"):
+			_reset_result.dialog_text += "\n" + dest
+	else:
+		_reset_result.title = "Error al exportar" if spanish else "Export failed"
+		_reset_result.dialog_text = str(res.get("error", "Error"))
+	_reset_result.popup_centered.call_deferred()
 
 
 func _request_reset() -> void:
@@ -471,7 +520,7 @@ func _draw() -> void:
 
 
 func _dialog_visible() -> bool:
-	return _reset_dialog.visible or _reset_result.visible or _cloud_dialog.visible
+	return _reset_dialog.visible or _reset_result.visible or _export_picker.visible or _cloud_dialog.visible
 
 
 func _clear_tooltip() -> void:
@@ -599,19 +648,25 @@ func _draw_panel() -> void:
 			var lbl_font := _bold_font if (selected and _bold_font != null) else _font
 			var width := lbl_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 			_label_mid(label, box.get_center() - Vector2(width / 2.0, 0), 15, Color.WHITE if selected else Color(GOLD_LIGHT, 0.72), selected)
+	var export_box := _export_rect()
+	var export_hot := _hover == "export" or (_keyboard_focus and _focused_row == _export_row())
+	var btn_font := _bold_font if _bold_font != null else _font
+	_label_mid("Respaldo" if spanish else "Backup", Vector2(r.position.x + 36, export_box.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
+	draw_style_box(LauncherStyle.forged_style("control_hot" if export_hot else "control"), export_box)
+	var export_label := "Exportar partida…" if spanish else "Export save…"
+	_label_mid(export_label, export_box.get_center() - Vector2(btn_font.get_string_size(export_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
 	var reset_box := _save_rect("reset")
 	var reset_hot := _hover == "reset" or (_keyboard_focus and _focused_row == _reset_row() and _save_choice == "reset")
 	_label_mid("Partida" if spanish else "Save data", Vector2(r.position.x + 36, reset_box.get_center().y), 16, Color(0.96, 0.93, 0.85), true)
 	draw_style_box(LauncherStyle.forged_style("danger_hover" if reset_hot else "danger"), reset_box)
 	var reset_label := "Reiniciar…" if spanish else "Reset…"
-	var reset_font := _bold_font if _bold_font != null else _font
-	_label_mid(reset_label, reset_box.get_center() - Vector2(reset_font.get_string_size(reset_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
+	_label_mid(reset_label, reset_box.get_center() - Vector2(btn_font.get_string_size(reset_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
 	if _pack_available():
 		var pack_box := _save_rect("pack")
 		var pack_hot := _hover == "pack" or (_keyboard_focus and _focused_row == _reset_row() and _save_choice == "pack")
 		draw_style_box(LauncherStyle.forged_style("control_hot" if pack_hot else "control"), pack_box)
 		var pack_label := "Importar .pck…" if spanish else "Import .pck…"
-		_label_mid(pack_label, pack_box.get_center() - Vector2(reset_font.get_string_size(pack_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
+		_label_mid(pack_label, pack_box.get_center() - Vector2(btn_font.get_string_size(pack_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0, 0), 15, Color(0.98, 0.96, 0.92), true)
 
 
 ## Selector: valor centrado entre dos chevrones que indican que se puede cambiar.

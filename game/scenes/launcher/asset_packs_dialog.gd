@@ -15,11 +15,16 @@ var _header := HBoxContainer.new()
 var _info := Label.new()
 var _info_button := Button.new()
 var _status := Label.new()
+var _progress_box := VBoxContainer.new()
+var _progress_label := Label.new()
+var _progress_bar := ProgressBar.new()
 var _list := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _add_button: Button
 var _folder_button: Button
 var _picker := FileDialog.new()
+var _worker: Thread
+var _progress := {}
 
 
 func _ready() -> void:
@@ -51,6 +56,17 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 6)
 	_scroll.add_child(_list)
 	_body.add_child(_scroll)
+	_progress_box.add_theme_constant_override("separation", 4)
+	_progress_box.visible = false
+	_progress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_progress_box.add_child(_progress_label)
+	_progress_bar.min_value = 0.0
+	_progress_bar.max_value = 100.0
+	_progress_bar.value = 0.0
+	_progress_bar.show_percentage = true
+	_progress_bar.custom_minimum_size = Vector2(0, 22)
+	_progress_box.add_child(_progress_bar)
+	_body.add_child(_progress_box)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.visible = false
 	_body.add_child(_status)
@@ -150,6 +166,8 @@ func _refresh() -> void:
 
 
 func _on_action(action: StringName) -> void:
+	if _worker != null:
+		return
 	if action == &"add_zip":
 		var spanish := Assets.lang == "s"
 		_picker.title = "Elegir pack (.zip)" if spanish else "Choose asset pack (.zip)"
@@ -164,17 +182,92 @@ func _on_action(action: StringName) -> void:
 		OS.shell_open(Paths.packs_dir())
 
 
+func _set_importing_ui(importing: bool) -> void:
+	_add_button.disabled = importing
+	if _folder_button != null:
+		_folder_button.disabled = importing
+	get_ok_button().disabled = importing
+	for row in _list.get_children():
+		for child in row.get_children():
+			if child is BaseButton:
+				(child as BaseButton).disabled = importing
+	_progress_box.visible = importing
+
+
+func _update_progress_ui(spanish: bool) -> void:
+	var mutex: Variant = _progress.get("mutex", null)
+	if mutex is Mutex:
+		(mutex as Mutex).lock()
+	var phase := str(_progress.get("phase", "opening"))
+	var done := int(_progress.get("done", 0))
+	var total := int(_progress.get("total", 0))
+	if mutex is Mutex:
+		(mutex as Mutex).unlock()
+	match phase:
+		"copying":
+			var done_mb := done / (1024.0 * 1024.0)
+			var total_mb := total / (1024.0 * 1024.0)
+			if total > 0:
+				_progress_bar.max_value = float(total)
+				_progress_bar.value = float(done)
+				_progress_label.text = ("Copiando .zip… %.1f / %.1f MB" if spanish else "Copying .zip… %.1f / %.1f MB") % [done_mb, total_mb]
+			else:
+				_progress_bar.max_value = 100.0
+				_progress_bar.value = 0.0
+				_progress_label.text = "Copiando .zip…" if spanish else "Copying .zip…"
+		"extracting":
+			if total > 0:
+				_progress_bar.max_value = float(total)
+				_progress_bar.value = float(done)
+				_progress_label.text = ("Extrayendo archivos… %d / %d" if spanish else "Extracting files… %d / %d") % [done, total]
+			else:
+				_progress_bar.max_value = 100.0
+				_progress_bar.value = 0.0
+				_progress_label.text = "Extrayendo archivos…" if spanish else "Extracting files…"
+		"finalizing":
+			_progress_bar.max_value = 100.0
+			_progress_bar.value = 100.0
+			_progress_label.text = "Aplicando pack…" if spanish else "Applying pack…"
+		_:
+			_progress_bar.max_value = 100.0
+			_progress_bar.value = 0.0
+			_progress_label.text = "Abriendo archivo .zip…" if spanish else "Opening .zip archive…"
+
+
 func _on_zip_selected(path: String) -> void:
+	if _worker != null:
+		return
 	var spanish := Assets.lang == "s"
-	var res := AssetPacks.import_zip(path)
-	if bool(res.get("ok", false)):
+	var packs_root := AssetPacks.packs_dir()
+	_progress = {"mutex": Mutex.new(), "phase": "opening", "done": 0, "total": 0}
+	_status.visible = false
+	_set_importing_ui(true)
+	_update_progress_ui(spanish)
+	_worker = Thread.new()
+	var started := _worker.start(AssetPacks.import_zip.bind(path, _progress, packs_root))
+	if started != OK:
+		_worker = null
+		_set_importing_ui(false)
+		_status.text = "No se pudo iniciar la importación del pack." if spanish else "Could not start pack import."
+		_status.modulate = Color(1.0, 0.65, 0.65)
+		_status.visible = true
+		return
+	while _worker != null and _worker.is_alive():
+		_update_progress_ui(spanish)
+		await get_tree().process_frame
+	if _worker == null:
+		return
+	var res: Variant = _worker.wait_to_finish()
+	_worker = null
+	_set_importing_ui(false)
+	if res is Dictionary and bool(res.get("ok", false)):
 		var pack: Dictionary = res["pack"]
 		_status.text = ("Pack importado: %s (%d archivos)." if spanish else "Imported pack: %s (%d files).") % [str(pack["name"]), int(pack["files"])]
 		_status.modulate = Color(0.7, 1.0, 0.75)
 		_status.visible = true
 		_apply_changes()
 	else:
-		_status.text = str(res.get("error", "Error"))
+		_status.text = str(res.get("error", "Error")) if res is Dictionary else "Error"
 		_status.modulate = Color(1.0, 0.65, 0.65)
 		_status.visible = true
 
@@ -183,3 +276,9 @@ func _apply_changes() -> void:
 	Assets.reindex()
 	_refresh()
 	changed.emit()
+
+
+func _exit_tree() -> void:
+	if _worker != null and _worker.is_started():
+		_worker.wait_to_finish()
+		_worker = null

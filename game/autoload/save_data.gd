@@ -103,6 +103,26 @@ func save() -> bool:
 	return true
 
 
+## Exporta una copia portable de la partida actual en formato system.json (PC y Android).
+## Escribe directamente con FileAccess para admitir rutas locales y URIs content:// de Android.
+func export_save_json(destination: String) -> Dictionary:
+	if destination.strip_edges() == "":
+		return {"ok": false, "error": "Ruta de destino vacía."}
+	var payload: Variant = data if Store.valid(data) else Store.read(path())
+	if not Store.valid(payload):
+		return {"ok": false, "error": "No hay una partida válida para exportar."}
+	var text := JSON.stringify(payload, "  ") + "\n"
+	var file := FileAccess.open(destination, FileAccess.WRITE)
+	if file == null:
+		return {"ok": false, "error": error_string(FileAccess.get_open_error())}
+	file.store_string(text)
+	var err := file.get_error()
+	file.close()
+	if err != OK:
+		return {"ok": false, "error": error_string(err)}
+	return {"ok": true, "path": destination}
+
+
 ## Coleccion compartida: id interno (como texto, por JSON) -> copias.
 func card_count(internal_id: int) -> int:
 	return int(data["collection"].get(str(internal_id), 0))

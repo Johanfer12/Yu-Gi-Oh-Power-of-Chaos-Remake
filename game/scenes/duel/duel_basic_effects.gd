@@ -281,7 +281,7 @@ static func joey_shuffle_pose(center: Vector2, hand: bool, p: int, angle: int, f
 	if (angle / 128) & 1: size = Vector2(size.y, size.x)
 	if hand:
 		return {"pos":center + Vector2(((525 - int(center.x)) * wave * 2) >> 16,
-			((1 if p == 1 else -1) * wave * int(size.y)) >> 16), "size":size, "alpha":256}
+			((-1 if p == 1 else 1) * wave * int(size.y)) >> 16), "size":size, "alpha":256}
 	var scale := (wave >> 1) + 65536
 	var scaled := Vector2((int(size.x) * scale) >> 16, (int(size.y) * scale) >> 16)
 	# Native places integer top-left at center-trunc(size/2).

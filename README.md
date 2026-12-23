@@ -6,15 +6,15 @@
 
 **English** | [Español](README.es.md)
 
-[![Download EXE for Windows](https://img.shields.io/badge/Download_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos.exe)
+[![Download EXE for Windows](https://img.shields.io/badge/Download_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.11/PowerOfChaos.exe)
 
-[![Download Android APK ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos-Android.apk) [![Download Android APK ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos-Android-ARMv7.apk)
+[![Download Android APK ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.11/PowerOfChaos-Android.apk) [![Download Android APK ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.11/PowerOfChaos-Android-ARMv7.apk)
 
-**Direct download · Windows & Android · v0.1.0-beta.10 · No ZIP required**
+**Direct download · Windows & Android · v0.1.0-beta.11 · No ZIP required**
 
 Play **Yugi the Destiny**, **Kaiba the Revenge**, and **Joey the Passion** from one modern launcher on Windows and Android, using your own copies of the original games.
 
-**New in 0.1.0-beta.10.** Fixed Android launcher dialogs becoming unclickable when opening Asset Packs or reset results, and updated the Android .zip pack picker. [Release notes](RELEASE_NOTES.md)
+**New in 0.1.0-beta.11.** Fixes Joey hand-shuffle animation, adds background asset pack import with progress bar, and adds save export in Settings (#55, #56). [Release notes](RELEASE_NOTES.md)
 
 ![English launcher with Yugi, Kaiba and Joey ready to play](docs/images/launcher-library-en.png)
 
@@ -26,7 +26,7 @@ Play **Yugi the Destiny**, **Kaiba the Revenge**, and **Joey the Passion** from 
 
 ## Get started on Windows
 
-1. [Download **`PowerOfChaos.exe`**](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos.exe) and place it in any writable folder (no installer needed).
+1. [Download **`PowerOfChaos.exe`**](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.11/PowerOfChaos.exe) and place it in any writable folder (no installer needed).
 2. Open it, hover over a game, and pick **ISO** or **Folder** to select your copy. One game is enough to start — you can add the others anytime.
 3. Click **Build** and wait a moment while the launcher prepares your game locally.
 4. Click the game's logo to play.

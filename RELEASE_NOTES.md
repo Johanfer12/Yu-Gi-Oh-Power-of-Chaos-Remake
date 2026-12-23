@@ -4,6 +4,12 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.11
+
+- **Joey hand shuffling.** Fixed the vertical shuffle direction so cards slide off-screen before shuffling and returning to the hand (issue #55).
+- **Asset packs import.** Importing .zip packs now runs in the background with a progress bar and atomic extraction so large packs do not freeze Android or leave partial files behind (issue #55).
+- **Save export.** Added a dedicated Backup -> Export save option in launcher Settings on PC and Android to export a portable system.json copy (issue #56).
+
 ## v0.1.0-beta.10
 
 - **Android launcher dialog touch fix.** Deferred opening chained exclusive launcher dialogs (Asset Packs from Import More Resources, and the reset confirmation result) so touch input keeps working on Android, and switched the Asset Packs .zip picker on Android to the native file dialog (issue #54).

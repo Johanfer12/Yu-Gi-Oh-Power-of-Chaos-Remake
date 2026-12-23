@@ -16,16 +16,17 @@ static func packs_dir() -> String:
 	return ProjectSettings.globalize_path("user://packs")
 
 
-static func manifest_path() -> String:
-	return packs_dir().path_join(MANIFEST_NAME)
+static func manifest_path(packs_root := "") -> String:
+	var root := packs_root if packs_root != "" else packs_dir()
+	return root.path_join(MANIFEST_NAME)
 
 
-static func list_packs() -> Array[Dictionary]:
-	var root := packs_dir()
+static func list_packs(packs_root := "") -> Array[Dictionary]:
+	var root := packs_root if packs_root != "" else packs_dir()
 	var saved: Array[Dictionary] = []
 	var seen := {}
-	if FileAccess.file_exists(manifest_path()):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path()))
+	if FileAccess.file_exists(manifest_path(root)):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path(root)))
 		if parsed is Array:
 			for item: Variant in parsed:
 				if not (item is Dictionary):
@@ -66,7 +67,7 @@ static func list_packs() -> Array[Dictionary]:
 				})
 				discovered = true
 	if discovered:
-		save_manifest(saved)
+		save_manifest(saved, root)
 	return saved
 
 
@@ -85,10 +86,10 @@ static func enabled_pack_dirs() -> Array[String]:
 	return dirs
 
 
-static func save_manifest(packs: Array[Dictionary]) -> Error:
-	var root := packs_dir()
+static func save_manifest(packs: Array[Dictionary], packs_root := "") -> Error:
+	var root := packs_root if packs_root != "" else packs_dir()
 	DirAccess.make_dir_recursive_absolute(root)
-	var file := FileAccess.open(manifest_path(), FileAccess.WRITE)
+	var file := FileAccess.open(manifest_path(root), FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
 	file.store_string(JSON.stringify(packs, "  ") + "\n")
@@ -96,17 +97,98 @@ static func save_manifest(packs: Array[Dictionary]) -> Error:
 	return OK
 
 
-static func import_zip(zip_path: String) -> Dictionary:
-	var source := ProjectSettings.globalize_path(zip_path)
+static func _set_progress(progress: Dictionary, phase: String, done: int, total: int) -> void:
+	if progress.is_empty():
+		return
+	var mutex: Variant = progress.get("mutex", null)
+	if mutex is Mutex:
+		(mutex as Mutex).lock()
+	progress["phase"] = phase
+	progress["done"] = done
+	progress["total"] = total
+	if mutex is Mutex:
+		(mutex as Mutex).unlock()
+
+
+static func _cleanup_stale_imports(root: String) -> void:
+	if not DirAccess.dir_exists_absolute(root):
+		return
+	var dir := DirAccess.open(root)
+	if dir == null:
+		return
+	var stale: Array[String] = []
+	dir.list_dir_begin()
+	var entry_name := dir.get_next()
+	while entry_name != "":
+		if entry_name.begins_with(".importing_"):
+			stale.append(entry_name)
+		entry_name = dir.get_next()
+	dir.list_dir_end()
+	for name in stale:
+		var full := root.path_join(name)
+		if DirAccess.dir_exists_absolute(full):
+			_remove_dir_recursive(full)
+		elif FileAccess.file_exists(full):
+			DirAccess.remove_absolute(full)
+
+
+static func _stage_zip_copy(source: String, root: String, progress: Dictionary) -> String:
+	var input := FileAccess.open(source, FileAccess.READ)
+	if input == null:
+		return ""
+	var total := input.get_length()
+	var temp_zip := root.path_join(".importing_src_%d.zip" % Time.get_ticks_msec())
+	var output := FileAccess.open(temp_zip, FileAccess.WRITE)
+	if output == null:
+		input.close()
+		return ""
+	var copied := 0
+	_set_progress(progress, "copying", 0, total)
+	while input.get_position() < total:
+		var chunk := input.get_buffer(mini(1024 * 1024, total - input.get_position()))
+		if chunk.is_empty():
+			output.close()
+			input.close()
+			DirAccess.remove_absolute(temp_zip)
+			return ""
+		output.store_buffer(chunk)
+		if output.get_error() != OK:
+			output.close()
+			input.close()
+			DirAccess.remove_absolute(temp_zip)
+			return ""
+		copied += chunk.size()
+		_set_progress(progress, "copying", copied, total)
+	output.close()
+	input.close()
+	return temp_zip
+
+
+static func import_zip(zip_path: String, progress: Dictionary = {}, packs_root := "") -> Dictionary:
+	var root := packs_root if packs_root != "" else packs_dir()
+	var source := zip_path if zip_path.begins_with("content://") else ProjectSettings.globalize_path(zip_path)
 	if source == "" or not FileAccess.file_exists(source):
 		return {"ok": false, "error": "Archivo .zip no encontrado."}
+	DirAccess.make_dir_recursive_absolute(root)
+	_cleanup_stale_imports(root)
+	_set_progress(progress, "opening", 0, 0)
 	var reader := ZIPReader.new()
+	var temp_zip := ""
 	var err := reader.open(source)
 	if err != OK:
+		temp_zip = _stage_zip_copy(source, root, progress)
+		if temp_zip != "":
+			_set_progress(progress, "opening", 0, 0)
+			err = reader.open(temp_zip)
+	if err != OK:
+		if temp_zip != "" and FileAccess.file_exists(temp_zip):
+			DirAccess.remove_absolute(temp_zip)
 		return {"ok": false, "error": "No se pudo abrir el archivo .zip (código %d)." % err}
 	var raw_files := reader.get_files()
 	if raw_files.is_empty():
 		reader.close()
+		if temp_zip != "" and FileAccess.file_exists(temp_zip):
+			DirAccess.remove_absolute(temp_zip)
 		return {"ok": false, "error": "El archivo .zip está vacío."}
 	var entries: Array[Dictionary] = []
 	for raw_name in raw_files:
@@ -115,6 +197,8 @@ static func import_zip(zip_path: String) -> Dictionary:
 		var norm := _sanitize_rel_path(raw_name)
 		if norm == "":
 			reader.close()
+			if temp_zip != "" and FileAccess.file_exists(temp_zip):
+				DirAccess.remove_absolute(temp_zip)
 			return {"ok": false, "error": "Ruta no segura dentro del .zip: %s" % raw_name}
 		var ext := norm.get_extension().to_lower()
 		if ext not in ALLOWED_EXTENSIONS:
@@ -122,6 +206,8 @@ static func import_zip(zip_path: String) -> Dictionary:
 		entries.append({"raw": raw_name, "rel": norm})
 	if entries.is_empty():
 		reader.close()
+		if temp_zip != "" and FileAccess.file_exists(temp_zip):
+			DirAccess.remove_absolute(temp_zip)
 		return {"ok": false, "error": "El .zip no contiene recursos compatibles (.png, .webp, .jpg, .wav, .ogg, .json)."}
 	# Si todos los archivos cuelgan de una unica carpeta raiz envolvente (p. ej. "HD_Pack/common/..."),
 	# la retiramos automaticamente para que coincidan con las rutas relativas de data/.
@@ -129,31 +215,49 @@ static func import_zip(zip_path: String) -> Dictionary:
 	if prefix != "":
 		for e in entries:
 			e["rel"] = str(e["rel"]).trim_prefix(prefix)
-	var base_name := source.get_file().get_basename()
+	var decoded_name := source.uri_decode() if source.begins_with("content://") else source
+	var base_name := decoded_name.get_file().get_basename()
 	var slug := _slugify(base_name)
-	var packs := list_packs()
-	var dest := packs_dir().path_join(slug)
-	if DirAccess.dir_exists_absolute(dest):
-		_remove_dir_recursive(dest)
-	DirAccess.make_dir_recursive_absolute(dest)
+	var packs := list_packs(root)
+	var staging := root.path_join(".importing_%s_%d" % [slug, Time.get_ticks_msec()])
+	if DirAccess.dir_exists_absolute(staging):
+		_remove_dir_recursive(staging)
+	DirAccess.make_dir_recursive_absolute(staging)
 	var extracted := 0
-	for e in entries:
+	var total := entries.size()
+	_set_progress(progress, "extracting", 0, total)
+	for i in total:
+		var e: Dictionary = entries[i]
 		var rel: String = e["rel"]
 		if rel == "" or rel.begins_with("/") or rel.contains(".."):
+			_set_progress(progress, "extracting", i + 1, total)
 			continue
-		var target := dest.path_join(rel)
+		var target := staging.path_join(rel)
 		DirAccess.make_dir_recursive_absolute(target.get_base_dir())
 		var data := reader.read_file(str(e["raw"]))
 		var out := FileAccess.open(target, FileAccess.WRITE)
 		if out == null:
 			reader.close()
-			_remove_dir_recursive(dest)
+			_remove_dir_recursive(staging)
+			if temp_zip != "" and FileAccess.file_exists(temp_zip):
+				DirAccess.remove_absolute(temp_zip)
 			return {"ok": false, "error": "No se pudo escribir %s." % rel}
 		out.store_buffer(data)
 		out.close()
 		if rel.to_lower() != PACK_META_NAME:
 			extracted += 1
+		_set_progress(progress, "extracting", i + 1, total)
 	reader.close()
+	if temp_zip != "" and FileAccess.file_exists(temp_zip):
+		DirAccess.remove_absolute(temp_zip)
+	_set_progress(progress, "finalizing", total, total)
+	var dest := root.path_join(slug)
+	if DirAccess.dir_exists_absolute(dest):
+		_remove_dir_recursive(dest)
+	var rename_err := DirAccess.rename_absolute(staging, dest)
+	if rename_err != OK:
+		_remove_dir_recursive(staging)
+		return {"ok": false, "error": "No se pudo activar el pack importado (código %d)." % rename_err}
 	var meta := _read_pack_meta(dest, base_name)
 	var pack_entry := {
 		"id": slug,
@@ -167,9 +271,10 @@ static func import_zip(zip_path: String) -> Dictionary:
 	for existing in packs:
 		if str(existing.get("id", "")) != slug:
 			updated.append(existing)
-	var save_err := save_manifest(updated)
+	var save_err := save_manifest(updated, root)
 	if save_err != OK:
 		return {"ok": false, "error": "No se pudo guardar packs.json (código %d)." % save_err}
+	_set_progress(progress, "done", total, total)
 	return {"ok": true, "pack": pack_entry}
 
 

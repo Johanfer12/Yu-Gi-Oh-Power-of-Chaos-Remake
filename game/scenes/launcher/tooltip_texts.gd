@@ -50,6 +50,14 @@ const COPY := {
 		"Importa o gestisci pacchetti di texture HD e asset personalizzati (.zip).",
 		"HDテクスチャやカスタムアセットパック（.zip）をインポート・管理します。",
 	],
+	"export": [
+		"Exportar una copia de seguridad de tu partida en formato system.json.",
+		"Export a backup copy of your save data as system.json.",
+		"Eine Sicherungskopie deines Spielstands als system.json exportieren.",
+		"Exporter une copie de sauvegarde de votre partie au format system.json.",
+		"Esporta una copia di backup del salvataggio in formato system.json.",
+		"セーブデータのバックアップを system.json 形式で書き出します。",
+	],
 	"exit": [
 		"Cerrar el juego.",
 		"Close the game.",
