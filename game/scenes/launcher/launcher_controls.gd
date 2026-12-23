@@ -372,7 +372,7 @@ func _confirm_reset() -> void:
 		changed.emit()
 	_reset_result.title = ("Juego reiniciado" if spanish else "Game reset") if result.error == "" else ("Error al reiniciar" if spanish else "Reset failed")
 	_reset_result.dialog_text = (("Estado inicial restaurado.\nCopia de seguridad: " if spanish else "Initial state restored.\nBackup: ") + result.backup) if result.error == "" else str(result.error)
-	_reset_result.popup_centered()
+	_reset_result.popup_centered.call_deferred()
 
 
 ## Abre el diálogo de Drive desde el selector.

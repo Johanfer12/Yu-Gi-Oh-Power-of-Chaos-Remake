@@ -4,6 +4,10 @@
 
 For installation and updates, see the [Android update guide](docs/ANDROID_UPDATES.md#in-app-update).
 
+## v0.1.0-beta.10
+
+- **Android launcher dialog touch fix.** Deferred opening chained exclusive launcher dialogs (Asset Packs from Import More Resources, and the reset confirmation result) so touch input keeps working on Android, and switched the Asset Packs .zip picker on Android to the native file dialog (issue #54).
+
 ## v0.1.0-beta.9
 
 - **HD visual texture pack scaling.** Added optional `texture_scale` support in custom pack metadata (1x-4x) so HD visual packs preserve original layout sizes across sprites, the Yugi title puzzle, card list previews, duel attachment icons, and Janken dimming without breaking vanilla packs (PR #53, thanks @mrYastronaut).

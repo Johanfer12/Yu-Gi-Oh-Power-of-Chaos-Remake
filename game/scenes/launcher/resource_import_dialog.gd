@@ -316,7 +316,7 @@ func _choose_voice() -> void:
 
 func _open_packs() -> void:
 	review.hide()
-	packs_dialog.popup_centered(Vector2i(560, 380))
+	packs_dialog.popup_centered.call_deferred(Vector2i(560, 380))
 
 
 func _choose(kind: String) -> void:

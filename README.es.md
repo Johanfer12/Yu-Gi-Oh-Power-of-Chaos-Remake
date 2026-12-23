@@ -6,15 +6,15 @@
 
 [English](README.md) | **Español**
 
-[![Descargar EXE para Windows](https://img.shields.io/badge/Descargar_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.9/PowerOfChaos.exe)
+[![Descargar EXE para Windows](https://img.shields.io/badge/Descargar_EXE-Windows-2ea44f?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos.exe)
 
-[![Descargar APK Android ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.9/PowerOfChaos-Android.apk) [![Descargar APK Android ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.9/PowerOfChaos-Android-ARMv7.apk)
+[![Descargar APK Android ARM64](https://img.shields.io/badge/Android-64--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos-Android.apk) [![Descargar APK Android ARMv7](https://img.shields.io/badge/Android-32--bit-3DDC84?style=for-the-badge)](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos-Android-ARMv7.apk)
 
-**Descarga directa · Windows y Android · v0.1.0-beta.9 · Sin ZIP**
+**Descarga directa · Windows y Android · v0.1.0-beta.10 · Sin ZIP**
 
 Juega **Yugi the Destiny**, **Kaiba the Revenge** y **Joey the Passion** desde un solo launcher moderno en Windows y Android, usando tus propias copias de los juegos originales.
 
-**Novedades de 0.1.0-beta.9.** Soporte opcional de texture_scale (1x-4x) para packs visuales HD conservando los tamaños de maquetación en menús, lista de cartas, puzzle del título, iconos de duelo y piedra-papel-tijera (PR #53). [Notas de la versión](RELEASE_NOTES.md)
+**Novedades de 0.1.0-beta.10.** Corregido el bloqueo táctil en diálogos encadenados del launcher en Android (Packs de recursos y resultado de reinicio) y el selector de .zip en Android. [Notas de la versión](RELEASE_NOTES.md)
 
 ![Launcher en inglés con Yugi, Kaiba y Joey listos para jugar](docs/images/launcher-library-en.png)
 
@@ -26,7 +26,7 @@ Juega **Yugi the Destiny**, **Kaiba the Revenge** y **Joey the Passion** desde u
 
 ## Empezar en Windows
 
-1. [Descarga **`PowerOfChaos.exe`**](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.9/PowerOfChaos.exe) y ponlo en cualquier carpeta donde puedas guardar archivos (no necesita instalador).
+1. [Descarga **`PowerOfChaos.exe`**](https://github.com/Johanfer12/Yu-Gi-Oh-Power-of-Chaos-Remake/releases/download/v0.1.0-beta.10/PowerOfChaos.exe) y ponlo en cualquier carpeta donde puedas guardar archivos (no necesita instalador).
 2. Ábrelo, pasa el cursor sobre un juego y elige **ISO** o **Carpeta** para seleccionar tu copia. Basta con un juego para empezar; puedes añadir los demás cuando quieras.
 3. Pulsa **Compilar** y espera un momento mientras el launcher prepara tus archivos localmente.
 4. Haz clic en el logo del juego para empezar a jugar.

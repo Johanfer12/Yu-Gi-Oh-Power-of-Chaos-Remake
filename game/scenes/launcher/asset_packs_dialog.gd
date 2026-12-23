@@ -153,7 +153,12 @@ func _on_action(action: StringName) -> void:
 	if action == &"add_zip":
 		var spanish := Assets.lang == "s"
 		_picker.title = "Elegir pack (.zip)" if spanish else "Choose asset pack (.zip)"
-		_picker.popup_centered_ratio(0.75)
+		if OS.has_feature("android"):
+			# Algunos proveedores de documentos en Android informan .zip con otros tipos MIME.
+			_picker.clear_filters()
+			_picker.popup_file_dialog.call_deferred()
+		else:
+			_picker.popup_centered_ratio.call_deferred(0.75)
 	elif action == &"open_folder":
 		DirAccess.make_dir_recursive_absolute(Paths.packs_dir())
 		OS.shell_open(Paths.packs_dir())
